@@ -255,7 +255,71 @@ void main() {
       );
       expect(find.textContaining('gstreamer1.0-libav'), findsWidgets);
       expect(find.textContaining('gstreamer1.0-plugins-bad'), findsWidgets);
-      expect(find.textContaining('sudo apt install'), findsOneWidget);
+      expect(
+        find.text(
+          'sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad',
+        ),
+        findsOneWidget,
+      );
+
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'renders native distro-prefixed missing_codec suggestedPackages cleanly',
+    (WidgetTester tester) async {
+      const String aptSuggestion =
+          'apt: gstreamer1.0-libav gstreamer1.0-plugins-ugly '
+          'gstreamer1.0-plugins-bad';
+      const String dnfSuggestion =
+          'dnf: gstreamer1-plugin-libav gstreamer1-plugins-ugly-free '
+          'gstreamer1-plugins-bad-free';
+      fakePlatform.errorOnNextEventStream = PlatformException(
+        code: VideoPlayerLinuxErrorCode.missingCodec,
+        message: 'Missing required GStreamer plugin(s): H.264 decoder.',
+        details: <String, Object?>{
+          'gstreamerDomain': 'gst-core-error-quark',
+          'gstreamerCode': 12,
+          'missingPlugins': <String>['H.264 decoder'],
+          'suggestedPackages': <String>[
+            aptSuggestion,
+            dnfSuggestion,
+            'pacman: gst-libav gst-plugins-ugly gst-plugins-bad',
+            'flatpak: org.freedesktop.Platform.ffmpeg-full',
+          ],
+          'rendererType': 'gl_texture',
+          'sourceUri': kDefaultNetworkVideoUrl,
+        },
+      );
+
+      await pumpApp(tester);
+
+      expect(find.byType(PlayerErrorBanner), findsOneWidget);
+      expect(
+        find.text(
+          'sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-ugly '
+          'gstreamer1.0-plugins-bad',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'sudo dnf install gstreamer1-plugin-libav '
+          'gstreamer1-plugins-ugly-free gstreamer1-plugins-bad-free',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('sudo pacman -S gst-libav gst-plugins-ugly gst-plugins-bad'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('flatpak install org.freedesktop.Platform.ffmpeg-full'),
+        findsOneWidget,
+      );
+      // Ensure distro prefixes are not mangled into `sudo apt install apt: ...`.
+      expect(find.textContaining('sudo apt install apt:'), findsNothing);
 
       await unmountApp(tester);
     },

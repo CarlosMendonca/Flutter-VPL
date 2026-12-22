@@ -86,14 +86,58 @@ final class PlayerErrorInfo {
       const <String>[];
 
   /// Actionable Linux distribution package install hints for missing codecs.
+  ///
+  /// Handles both the native Linux plugin's distro-prefixed wire format
+  /// (`"apt: ..."`, `"dnf: ..."`, `"pacman: ..."`, `"flatpak: ..."`) and bare
+  /// package names (e.g., `"gstreamer1.0-libav"`).
   List<DistroInstallHint> get distroInstallHints {
     final List<String> suggested = suggestedPackages;
     if (!isMissingCodec && suggested.isEmpty) {
       return const <DistroInstallHint>[];
     }
 
-    final String aptPackages = suggested.isNotEmpty
-        ? suggested.join(' ')
+    final Map<String, Set<String>> distroPackages = <String, Set<String>>{};
+    final List<String> barePackages = <String>[];
+
+    for (final String rawEntry in suggested) {
+      final String entry = rawEntry.trim();
+      if (entry.isEmpty) {
+        continue;
+      }
+      final int colonIndex = entry.indexOf(':');
+      if (colonIndex > 0) {
+        final String key = entry.substring(0, colonIndex).trim().toLowerCase();
+        final String rest = entry.substring(colonIndex + 1).trim();
+        if (rest.isNotEmpty) {
+          final Set<String> tokens = distroPackages.putIfAbsent(
+            key,
+            () => <String>{},
+          );
+          for (final String token in rest.split(RegExp(r'\s+'))) {
+            if (token.isNotEmpty) {
+              tokens.add(token);
+            }
+          }
+          continue;
+        }
+      }
+      barePackages.add(entry);
+    }
+
+    if (distroPackages.isNotEmpty) {
+      if (barePackages.isNotEmpty) {
+        distroPackages
+            .putIfAbsent('apt', () => <String>{})
+            .addAll(barePackages);
+      }
+      return <DistroInstallHint>[
+        for (final MapEntry<String, Set<String>> item in distroPackages.entries)
+          _buildDistroHint(item.key, item.value.join(' ')),
+      ];
+    }
+
+    final String aptPackages = barePackages.isNotEmpty
+        ? barePackages.join(' ')
         : 'gstreamer1.0-plugins-good gstreamer1.0-plugins-bad '
               'gstreamer1.0-plugins-ugly gstreamer1.0-libav';
 
@@ -107,7 +151,7 @@ final class PlayerErrorInfo {
         command:
             'sudo dnf install gstreamer1-plugins-good '
             'gstreamer1-plugins-bad-free gstreamer1-plugins-ugly '
-            'gstreamer1-libav',
+            'gstreamer1-plugin-libav',
       ),
       const DistroInstallHint(
         distro: 'Arch Linux',
@@ -116,6 +160,34 @@ final class PlayerErrorInfo {
             'gst-plugins-ugly gst-libav',
       ),
     ];
+  }
+
+  static DistroInstallHint _buildDistroHint(
+    String managerKey,
+    String packages,
+  ) {
+    return switch (managerKey) {
+      'apt' => DistroInstallHint(
+        distro: 'Debian / Ubuntu',
+        command: 'sudo apt install $packages',
+      ),
+      'dnf' => DistroInstallHint(
+        distro: 'Fedora',
+        command: 'sudo dnf install $packages',
+      ),
+      'pacman' => DistroInstallHint(
+        distro: 'Arch Linux',
+        command: 'sudo pacman -S $packages',
+      ),
+      'flatpak' => DistroInstallHint(
+        distro: 'Flatpak',
+        command: 'flatpak install $packages',
+      ),
+      _ => DistroInstallHint(
+        distro: managerKey,
+        command: '$managerKey $packages',
+      ),
+    };
   }
 }
 
