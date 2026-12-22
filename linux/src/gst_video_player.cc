@@ -16,6 +16,8 @@
 #include <sstream>
 #include <utility>
 
+#include "uri_validator.h"
+
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
 #include <gst/gl/gl.h>
 #endif
@@ -308,6 +310,9 @@ bool GstVideoPlayer::Create(const PlayerCreateOptions& options,
 
   const RendererType selected_renderer = fallback_policy_.Initialize(
       compile_time_gl, pref, runtime_gl, gl_unavailable_reason);
+  active_renderer_atomic_.store(selected_renderer, std::memory_order_release);
+  software_decode_forced_atomic_.store(fallback_policy_.software_decode_forced(),
+                                       std::memory_order_release);
 
   // 3. Create & register the Flutter texture.
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
@@ -348,6 +353,8 @@ bool GstVideoPlayer::Create(const PlayerCreateOptions& options,
       const auto transition =
           fallback_policy_.OnGlRendererFailure(gl_fail_reason);
       if (transition.has_value()) {
+        active_renderer_atomic_.store(fallback_policy_.active_renderer(),
+                                      std::memory_order_release);
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
         if (gl_texture_ != nullptr) {
           vpl_gl_texture_enable_software_upload(gl_texture_);
@@ -490,20 +497,25 @@ bool GstVideoPlayer::BuildAndStartPipeline(std::string* out_error_code,
     }
   }
 
+  double initial_volume = 1.0;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    g_object_set(pipeline_, "volume", volume_, nullptr);
+    initial_volume = volume_;
     hardware_accelerated_ = false;
     missing_plugins_.clear();
   }
+  g_object_set(pipeline_, "volume", initial_volume, nullptr);
 
   if (options_.back_buffer_duration_ms.has_value() &&
       *options_.back_buffer_duration_ms > 0) {
-    const gint64 buffer_duration_ns =
-        *options_.back_buffer_duration_ms * GST_MSECOND;
-    if (g_object_class_find_property(G_OBJECT_GET_CLASS(pipeline_),
-                                     "buffer-duration") != nullptr) {
-      g_object_set(pipeline_, "buffer-duration", buffer_duration_ns, nullptr);
+    const auto valid_buf =
+        ValidatePositionMs(*options_.back_buffer_duration_ms);
+    if (valid_buf.ok) {
+      const gint64 buffer_duration_ns = valid_buf.value * GST_MSECOND;
+      if (g_object_class_find_property(G_OBJECT_GET_CLASS(pipeline_),
+                                       "buffer-duration") != nullptr) {
+        g_object_set(pipeline_, "buffer-duration", buffer_duration_ns, nullptr);
+      }
     }
   }
 
@@ -688,6 +700,10 @@ bool GstVideoPlayer::Play(std::string* out_error_message) {
   const GstStateChangeReturn ret =
       gst_element_set_state(pipeline_, GST_STATE_PLAYING);
   if (ret == GST_STATE_CHANGE_FAILURE) {
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      desired_playing_ = false;
+    }
     if (out_error_message != nullptr) {
       *out_error_message = "Failed to start GStreamer playback.";
     }
@@ -735,7 +751,7 @@ void GstVideoPlayer::SetVolume(double volume) {
   }
 }
 
-bool GstVideoPlayer::ApplyPlaybackSpeedLocked(double speed) {
+bool GstVideoPlayer::ApplyPlaybackSpeed(double speed) {
   if (pipeline_ == nullptr) {
     return false;
   }
@@ -753,13 +769,17 @@ bool GstVideoPlayer::ApplyPlaybackSpeedLocked(double speed) {
 
 bool GstVideoPlayer::SetPlaybackSpeed(double speed,
                                       std::string* out_error_message) {
-  std::lock_guard<std::mutex> lock(state_mutex_);
-  playback_speed_ = speed;
-  if (!initialized_) {
-    pending_speed_ = speed;
-    return true;
+  bool should_apply_now = false;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    playback_speed_ = speed;
+    if (!initialized_) {
+      pending_speed_ = speed;
+      return true;
+    }
+    should_apply_now = true;
   }
-  if (!ApplyPlaybackSpeedLocked(speed)) {
+  if (should_apply_now && !ApplyPlaybackSpeed(speed)) {
     if (out_error_message != nullptr) {
       *out_error_message = "Failed to apply playback speed on stream.";
     }
@@ -924,7 +944,7 @@ bool GstVideoPlayer::SelectAudioTrack(int track_index,
         GstStream* stream =
             gst_stream_collection_get_stream(stream_collection_, i);
         if (stream == nullptr ||
-            gst_stream_get_stream_type(stream) != GST_STREAM_TYPE_AUDIO) {
+            (gst_stream_get_stream_type(stream) & GST_STREAM_TYPE_AUDIO) == 0) {
           continue;
         }
         if (audio_idx == track_index) {
@@ -1059,7 +1079,7 @@ bool GstVideoPlayer::SelectVideoTrack(std::optional<int> track_index,
         GstStream* stream =
             gst_stream_collection_get_stream(stream_collection_, i);
         if (stream == nullptr ||
-            gst_stream_get_stream_type(stream) != GST_STREAM_TYPE_VIDEO) {
+            (gst_stream_get_stream_type(stream) & GST_STREAM_TYPE_VIDEO) == 0) {
           continue;
         }
         if (video_idx == wanted) {
@@ -1426,8 +1446,7 @@ void GstVideoPlayer::HandleAsyncDone() {
     EnqueueEvent(std::move(init_event));
   }
   if (pending_speed_to_apply.has_value()) {
-    std::lock_guard<std::mutex> lock(state_mutex_);
-    ApplyPlaybackSpeedLocked(*pending_speed_to_apply);
+    ApplyPlaybackSpeed(*pending_speed_to_apply);
   }
 }
 
@@ -1626,6 +1645,7 @@ void GstVideoPlayer::HandleErrorMessage(GstMessage* message) {
   // Tiered Fallback 1: Audio sink failure -> silent playback via fakesink.
   if (IsAudioSinkElement(GST_MESSAGE_SRC(message)) &&
       fallback_policy_.OnAudioSinkFailure(err_msg)) {
+    TeardownPipeline();
     std::string rebuild_err;
     if (RebuildPipelineForFallback(&rebuild_err)) {
       return;
@@ -1635,8 +1655,13 @@ void GstVideoPlayer::HandleErrorMessage(GstMessage* message) {
   // Tiered Fallback 2: Runtime GL sink failure -> software pixel_buffer.
   if (fallback_policy_.active_renderer() == RendererType::kGlTexture &&
       IsGlElement(GST_MESSAGE_SRC(message))) {
+    // Stop streaming threads before mutating renderer state or switching
+    // VplGlTexture to software upload.
+    TeardownPipeline();
     const auto transition = fallback_policy_.OnGlRendererFailure(err_msg);
     if (transition.has_value()) {
+      active_renderer_atomic_.store(fallback_policy_.active_renderer(),
+                                    std::memory_order_release);
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
       if (gl_texture_ != nullptr) {
         vpl_gl_texture_enable_software_upload(gl_texture_);
@@ -1689,6 +1714,9 @@ void GstVideoPlayer::HandleErrorMessage(GstMessage* message) {
   if (missing_copy.empty() &&
       fallback_policy_.ShouldRetryWithSoftwareDecode(is_decode_or_preroll,
                                                      hw_active)) {
+    TeardownPipeline();
+    software_decode_forced_atomic_.store(
+        fallback_policy_.software_decode_forced(), std::memory_order_release);
     std::string rebuild_err;
     if (RebuildPipelineForFallback(&rebuild_err)) {
       return;
@@ -1762,7 +1790,8 @@ GstFlowReturn GstVideoPlayer::HandleVideoSample(GstSample* sample) {
   }
 
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
-  if (fallback_policy_.active_renderer() == RendererType::kGlTexture &&
+  if (active_renderer_atomic_.load(std::memory_order_acquire) ==
+          RendererType::kGlTexture &&
       gl_texture_ != nullptr) {
     vpl_gl_texture_set_sample(gl_texture_, sample);
     gst_sample_unref(sample);
@@ -1847,7 +1876,7 @@ void GstVideoPlayer::OnDeepElementAdded(GstElement* element) {
   // If software decoding is forced after a hardware preroll failure, skip
   // hardware decoders per-player via autoplug-select without mutating global
   // GStreamer registry ranks.
-  if (fallback_policy_.software_decode_forced() &&
+  if (software_decode_forced_atomic_.load(std::memory_order_acquire) &&
       g_signal_lookup("autoplug-select", G_OBJECT_TYPE(element)) != 0) {
     g_signal_connect(element, "autoplug-select",
                      G_CALLBACK(OnAutoplugSelectSignal), this);
@@ -1856,7 +1885,8 @@ void GstVideoPlayer::OnDeepElementAdded(GstElement* element) {
 
 int GstVideoPlayer::OnAutoplugSelect(GstElementFactory* factory) {
   // GstAutoplugSelectResult: 0 = TRY, 1 = EXPOSE, 2 = SKIP.
-  if (factory != nullptr && fallback_policy_.software_decode_forced()) {
+  if (factory != nullptr &&
+      software_decode_forced_atomic_.load(std::memory_order_acquire)) {
     const gchar* name =
         gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory));
     const gchar* klass =

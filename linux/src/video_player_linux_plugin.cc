@@ -278,7 +278,20 @@ FlMethodResponse* HandleCreate(PluginState* state, FlValue* args) {
 
   PlayerCreateOptions options;
   options.format_hint = GetStringArg(args, "formatHint");
-  options.back_buffer_duration_ms = GetIntArg(args, "backBufferDurationMs");
+  FlValue* raw_back_buffer = LookupMap(args, "backBufferDurationMs");
+  if (raw_back_buffer != nullptr &&
+      fl_value_get_type(raw_back_buffer) != FL_VALUE_TYPE_NULL) {
+    if (fl_value_get_type(raw_back_buffer) != FL_VALUE_TYPE_INT) {
+      return MakeError(err_code::kInvalidArgument,
+                       "'backBufferDurationMs' must be an integer or null.");
+    }
+    const auto valid_back_buf = video_player_linux::ValidatePositionMs(
+        fl_value_get_int(raw_back_buffer));
+    if (!valid_back_buf.ok) {
+      return MakeError(valid_back_buf.error_code, valid_back_buf.error_message);
+    }
+    options.back_buffer_duration_ms = valid_back_buf.value;
+  }
   options.allow_background_playback = state->allow_background_playback;
 
   // Parse and sanitize HTTP headers if present.

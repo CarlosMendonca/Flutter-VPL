@@ -160,7 +160,7 @@ class GstVideoPlayer {
 
   void QueryVideoMetadata(int32_t* out_width, int32_t* out_height) const;
   void UpdateDisplaySleepInhibition(bool playing);
-  bool ApplyPlaybackSpeedLocked(double speed);
+  bool ApplyPlaybackSpeed(double speed);
 
   // Static GLib / GStreamer trampolines.
   static FlMethodErrorResponse* OnEventListen(FlEventChannel* channel,
@@ -214,6 +214,10 @@ class GstVideoPlayer {
 
   PlayerCreateOptions options_;
   FallbackPolicy fallback_policy_;
+  // Lock-free atomic mirrors for GStreamer streaming threads so they never
+  // race with main-thread fallback_policy_ transitions.
+  std::atomic<RendererType> active_renderer_atomic_{RendererType::kPixelBuffer};
+  std::atomic<bool> software_decode_forced_atomic_{false};
 
   GstElement* pipeline_ = nullptr;
   GstElement* appsink_ = nullptr;

@@ -257,9 +257,12 @@ namespace video_player_linux {
 SharedGstGlContext::~SharedGstGlContext() { Reset(); }
 
 SharedGstGlContext::SharedGstGlContext(SharedGstGlContext&& other) noexcept
-    : display(other.display), context(other.context) {
+    : display(other.display),
+      context(other.context),
+      gdk_context(other.gdk_context) {
   other.display = nullptr;
   other.context = nullptr;
+  other.gdk_context = nullptr;
 }
 
 SharedGstGlContext& SharedGstGlContext::operator=(
@@ -268,8 +271,10 @@ SharedGstGlContext& SharedGstGlContext::operator=(
     Reset();
     display = other.display;
     context = other.context;
+    gdk_context = other.gdk_context;
     other.display = nullptr;
     other.context = nullptr;
+    other.gdk_context = nullptr;
   }
   return *this;
 }
@@ -282,6 +287,10 @@ void SharedGstGlContext::Reset() {
   if (display != nullptr) {
     gst_object_unref(display);
     display = nullptr;
+  }
+  if (gdk_context != nullptr) {
+    g_object_unref(gdk_context);
+    gdk_context = nullptr;
   }
 }
 
@@ -425,6 +434,8 @@ bool TryCreateSharedGstGlContext(FlView* view,
 
   out_context->display = gst_display;
   out_context->context = gst_context;
+  out_context->gdk_context =
+      static_cast<GdkGLContext*>(g_steal_pointer(&gdk_gl_ctx));
   return true;
 }
 

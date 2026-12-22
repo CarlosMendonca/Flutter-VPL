@@ -47,6 +47,9 @@ namespace video_player_linux {
 struct SharedGstGlContext {
   GstGLDisplay* display = nullptr;
   GstGLContext* context = nullptr;
+  // Keeps the underlying EGLContext/GLXContext alive for the entire lifetime
+  // of the wrapped GstGLContext.
+  GdkGLContext* gdk_context = nullptr;
 
   SharedGstGlContext() = default;
   ~SharedGstGlContext();
