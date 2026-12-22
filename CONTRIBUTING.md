@@ -20,6 +20,28 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
       libgtk-3-dev libgtest-dev libgmock-dev xvfb
     ```
   - Fedora / Arch Linux: see the [README](README.md#system-dependencies-build--runtime).
+  - Gentoo Linux:
+    ```bash
+    sudo emerge --ask --noreplace \
+      dev-build/cmake dev-build/ninja dev-util/pkgconf \
+      x11-libs/gtk+:3 media-libs/libepoxy \
+      media-libs/gstreamer media-libs/gst-plugins-base \
+      media-libs/gst-plugins-good media-libs/gst-plugins-bad \
+      media-libs/gst-plugins-ugly media-plugins/gst-plugins-libav \
+      media-plugins/gst-plugins-vaapi media-plugins/gst-plugins-soup \
+      dev-cpp/gtest x11-base/xorg-server
+    ```
+    Enable `opengl`, `egl`, `wayland`, and/or `X` on `media-libs/gst-plugins-base` for Tier 1 GL testing and `xvfb` on `x11-base/xorg-server` for headless integration tests (see [Gentoo packaging details](doc/packaging.md#7-gentoo-linux-first-class)).
+  - NixOS (without `devenv`):
+    ```bash
+    nix develop
+    ```
+    Uses [`flake.nix`](flake.nix) (`pkgs.mkShell`) with Flutter, Clang, CMake, Ninja, `pkg-config`, GTK 3, `libepoxy`, GoogleTest, `xvfb-run`, `gst_all_1.*`, and `GST_PLUGIN_SYSTEM_PATH_1_0` configured automatically.
+  - NixOS (with `devenv`):
+    ```bash
+    devenv shell
+    ```
+    Uses [`devenv.nix`](devenv.nix) and [`devenv.yaml`](devenv.yaml) with explicit `PKG_CONFIG_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0`, and `LD_LIBRARY_PATH` plus convenience scripts (`test-dart`, `test-native`, and `test-example`). See [NixOS packaging details](doc/packaging.md#6-nixos-first-class).
 - **`pana`** (for pub.dev score verification):
   ```bash
   dart pub global activate pana

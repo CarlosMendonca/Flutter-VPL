@@ -200,6 +200,46 @@ sudo pacman -S --needed \
   gst-plugin-va
 ```
 
+### Gentoo Linux
+
+```bash
+# Required build headers & core runtime libraries
+sudo emerge --ask --noreplace \
+  dev-build/cmake \
+  dev-build/ninja \
+  dev-util/pkgconf \
+  x11-libs/gtk+:3 \
+  media-libs/libepoxy \
+  media-libs/gstreamer \
+  media-libs/gst-plugins-base
+
+# Recommended runtime plugins (containers, HTTP/HTTPS, codecs, VA-API)
+sudo emerge --ask --noreplace \
+  media-libs/gst-plugins-good \
+  media-libs/gst-plugins-bad \
+  media-libs/gst-plugins-ugly \
+  media-plugins/gst-plugins-libav \
+  media-plugins/gst-plugins-vaapi \
+  media-plugins/gst-plugins-soup
+```
+
+> Enable the `opengl` (plus `egl`, `wayland`, and/or `X`) USE flags on `media-libs/gst-plugins-base` for Tier 1 zero-copy `FlTextureGL` acceleration. If built with `-opengl`, CMake automatically falls back to `HAVE_GSTREAMER_GL=0` (`FlPixelBufferTexture`). See [Gentoo packaging details](doc/packaging.md#7-gentoo-linux-first-class).
+
+### NixOS
+
+This repository provides first-class NixOS development shells both **without `devenv`** and **with `devenv`**:
+
+```bash
+# Without devenv (uses flake.nix with pkgs.mkShell and exports GST_PLUGIN_SYSTEM_PATH_1_0)
+nix develop
+
+# With devenv (uses devenv.nix + devenv.yaml with explicit PKG_CONFIG_PATH,
+# GST_PLUGIN_SYSTEM_PATH_1_0, and LD_LIBRARY_PATH)
+devenv shell
+```
+
+See [`flake.nix`](flake.nix), [`devenv.nix`](devenv.nix), and [NixOS packaging & `buildFlutterApplication` details](doc/packaging.md#6-nixos-first-class).
+
 ---
 
 ## Distribution & Packaging Guide
@@ -211,8 +251,12 @@ Desktop Linux distributions vary significantly in what multimedia libraries they
 | **Flatpak** (Recommended) | Target `org.gnome.Platform` (bundles GStreamer base/good/bad + GL) and declare the `org.freedesktop.Platform.ffmpeg-full` extension for consistent H.264/HEVC/AAC playback across every distro. |
 | **Snap** | Use the `gnome` extension (`extensions: [gnome]`), which bundles GTK 3 and the GStreamer runtime stack. |
 | **`.deb` / `.rpm`** | Explicitly declare `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, and `gstreamer1.0-gl` in `Depends:` / `Requires:` (and `gstreamer1.0-libav` / `gstreamer1.0-plugins-bad` / `gstreamer1.0-vaapi` in `Recommends:`). Never assume GStreamer is preinstalled on KDE Plasma 6 or minimal spins. |
+| **NixOS** | Use `pkgs.flutter.buildFlutterApplication` with `wrapGAppsHook3` and `gst_all_1.*` in `buildInputs` so `GST_PLUGIN_SYSTEM_PATH_1_0` is wrapped automatically; use [`flake.nix`](flake.nix) (`nix develop`) or [`devenv.nix`](devenv.nix) (`devenv shell`) for development. |
+| **Gentoo** | Declare `media-libs/gstreamer:1.0`, `media-libs/gst-plugins-{base,good,bad,ugly}`, and `media-plugins/gst-plugins-{libav,vaapi,soup}` in `DEPEND`/`RDEPEND` with `opengl`, `egl`, `wayland`/`X`, and `vaapi` USE flags. |
 
-See [doc/packaging.md](doc/packaging.md) for complete copy-pasteable Flatpak manifests, `snapcraft.yaml`, `debian/control`, RPM `.spec`, and `PKGBUILD` examples.
+- **AppImage is intentionally not implemented:** Self-contained AppImages require either brittle host-GStreamer linking or bundling GStreamer, `gst-plugin-scanner`, and FFmpeg with a custom `AppRun` wrapper while excluding host GPU drivers. Use **Flatpak** (recommended) or [`video_player_media_kit`](https://pub.dev/packages/video_player_media_kit) when you specifically need a self-contained AppImage—see [AppImage caveats in `doc/packaging.md`](doc/packaging.md#8-appimage-not-implemented--what-it-would-take--caveats).
+
+See [doc/packaging.md](doc/packaging.md) for complete copy-pasteable Flatpak manifests, `snapcraft.yaml`, `debian/control`, RPM `.spec`, `PKGBUILD`, NixOS (`flake.nix`, `devenv.nix`, `buildFlutterApplication`), Gentoo ebuild examples, and AppImage caveats.
 
 ---
 
