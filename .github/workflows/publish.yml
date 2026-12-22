@@ -6,7 +6,7 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+*'
+      - 'v*'
 
 # Zero default permissions; grant least privilege per job.
 permissions: {}
@@ -29,44 +29,37 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify release tag matches pubspec.yaml and CHANGELOG.md
+        shell: bash
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Invalid release tag '$GITHUB_REF_NAME'. Expected 'v<semver>'."
+            exit 1
+          fi
+          TAG_VERSION="${BASH_REMATCH[1]}"
+
+          PUBSPEC_VERSION="$(awk '/^version:[[:space:]]*/ { sub(/^version:[[:space:]]*/, ""); sub(/[[:space:]]*#.*/, ""); gsub(/[[:space:]]+$/, ""); print; exit }' pubspec.yaml | tr -d '\r')"
+          if [[ -z "$PUBSPEC_VERSION" || "$PUBSPEC_VERSION" != "$TAG_VERSION" ]]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' (${TAG_VERSION}) does not match pubspec.yaml version '${PUBSPEC_VERSION}'."
+            exit 1
+          fi
+
+          CHANGELOG_VERSION="$(awk '/^##[[:space:]]+/ { print $2; exit }' CHANGELOG.md | tr -d '\r')"
+          if [[ -z "$CHANGELOG_VERSION" || "$CHANGELOG_VERSION" != "$TAG_VERSION" ]]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' (${TAG_VERSION}) does not match top CHANGELOG.md heading '## ${CHANGELOG_VERSION}'."
+            exit 1
+          fi
+
+          echo "Verified tag '${GITHUB_REF_NAME}' matches pubspec.yaml (${PUBSPEC_VERSION}) and top CHANGELOG.md heading (## ${CHANGELOG_VERSION})."
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
-
-      - name: Verify release tag matches pubspec.yaml and CHANGELOG.md
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          TAG="${GITHUB_REF_NAME}"
-          PUBSPEC_VERSION="$(python3 -c '
-          import re, sys
-          with open("pubspec.yaml", encoding="utf-8") as fh:
-              match = re.search(r"^version:\s*([^\s#]+)", fh.read(), re.MULTILINE)
-          if not match:
-              sys.exit(1)
-          print(match.group(1))
-          ')"
-
-          EXPECTED="v${PUBSPEC_VERSION}"
-          if [[ "${TAG}" != "${EXPECTED}" ]]; then
-            echo "::error::Tag '${TAG}' does not match pubspec.yaml version '${PUBSPEC_VERSION}' (expected '${EXPECTED}')."
-            exit 1
-          fi
-
-          python3 -c '
-          import re, sys
-          version = sys.argv[1]
-          with open("CHANGELOG.md", encoding="utf-8") as fh:
-              changelog = fh.read()
-          if not re.search(rf"^##\s+{re.escape(version)}(?:\s|$)", changelog, re.MULTILINE):
-              print(f"::error::CHANGELOG.md is missing a \"## {version}\" heading.", file=sys.stderr)
-              sys.exit(1)
-          ' "${PUBSPEC_VERSION}"
-
-          echo "Verified tag '${TAG}' matches pubspec.yaml (${PUBSPEC_VERSION}) and CHANGELOG.md."
 
       - name: Install package dependencies
         run: flutter pub get
@@ -137,8 +130,28 @@ jobs:
       - name: Install package dependencies
         run: flutter pub get
 
-      # Dart's `pub publish` natively exchanges GitHub Actions OIDC tokens via
-      # ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN when
-      # `id-token: write` is granted, so no long-lived pub.dev secrets are needed.
-      - name: Publish package to pub.dev via OIDC
-        run: dart pub publish --force
+      # `subosito/flutter-action` does not mint GitHub's OIDC token automatically
+      # (unlike `dart-lang/setup-dart`), so explicitly request a short-lived
+      # OIDC JWT for https://pub.dev, mask it, and register it via
+      # `flutter pub token add` immediately before publishing.
+      - name: Mint OIDC token and publish to pub.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "::error::Missing GitHub OIDC environment variables. Ensure 'id-token: write' is granted."
+            exit 1
+          fi
+          SEP='?'
+          if [[ "$ACTIONS_ID_TOKEN_REQUEST_URL" == *\?* ]]; then
+            SEP='&'
+          fi
+          OIDC_JSON="$(curl -fsSL \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            -H "Accept: application/json; api-version=2.0" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}${SEP}audience=https%3A%2F%2Fpub.dev")"
+          PUB_TOKEN="$(printf '%s' "$OIDC_JSON" | jq -er '.value')"
+          echo "::add-mask::${PUB_TOKEN}"
+          export PUB_TOKEN
+          flutter pub token add https://pub.dev --env-var PUB_TOKEN
+          flutter pub publish --force

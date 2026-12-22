@@ -194,7 +194,7 @@ cd ..
 
 ## Releasing & Automated Publishing (pub.dev OIDC)
 
-Releases are published automatically to pub.dev via [`.github/workflows/publish.yml`](.github/workflows/publish.yml) using GitHub Actions OpenID Connect (OIDC) — no long-lived pub.dev credentials are stored in GitHub Secrets.
+Releases are published automatically to pub.dev via [`.github/workflows/publish.yml`](.github/workflows/publish.yml) using GitHub Actions OpenID Connect (OIDC) — no long-lived pub.dev credentials are stored in GitHub Secrets. Because the workflow uses `subosito/flutter-action` (which, unlike `dart-lang/setup-dart`, does not mint GitHub OIDC tokens automatically), the `publish` job explicitly requests a short-lived GitHub OIDC JWT for `https://pub.dev`, masks it in workflow logs, and registers it via `flutter pub token add https://pub.dev --env-var PUB_TOKEN` immediately before running `flutter pub publish --force`.
 
 ### One-Time Setup (After Publishing `0.1.0` Manually)
 
@@ -203,6 +203,7 @@ The initial `0.1.0` release must be published once manually (`dart pub publish`)
 1. **Create the `pub-dev` GitHub Environment**:
    - In GitHub repository **Settings -> Environments**, create an environment named `pub-dev`.
    - Enable **Required reviewers** and add the maintainer(s) for 1-click manual approval before any release publishes.
+   - *(Optional, recommended)* Under **Deployment branches and tags**, select **Selected branches and tags** and add the release tag rule `v*`.
 2. **Enable Automated Publishing on pub.dev**:
    - Open `https://pub.dev/packages/video_player_linux/admin`.
    - Enable **Automated publishing from GitHub Actions** with:
@@ -212,16 +213,16 @@ The initial `0.1.0` release must be published once manually (`dart pub publish`)
 
 ### Release Steps (`0.1.1+`)
 
-1. Bump `version:` in [`pubspec.yaml`](pubspec.yaml) and add a matching `## X.Y.Z` section to [`CHANGELOG.md`](CHANGELOG.md).
+1. Bump `version:` in [`pubspec.yaml`](pubspec.yaml) and add a matching top `## X.Y.Z` heading to [`CHANGELOG.md`](CHANGELOG.md).
 2. Run local release checks (`dart run tool/verify_hygiene.dart --check-git`, Dart/native tests, `pana --no-warning`, and `dart pub publish --dry-run`).
 3. Commit the release prep on `main` and push:
    ```bash
    git commit -m "chore(release): prepare vX.Y.Z"
    git push origin main
    ```
-4. Tag the release commit and push the tag:
+4. Create and push an annotated release tag:
    ```bash
-   git tag vX.Y.Z
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
    ```
-5. Watch the **Publish to pub.dev** workflow in GitHub Actions: once the `verify` job passes (tag/`pubspec.yaml`/`CHANGELOG.md` verification, Dart format/analyze/hygiene/tests, `dart pub publish --dry-run`, and C++17 ASan+UBSan native unit tests), approve the pending `pub-dev` environment deployment to publish via OIDC.
+5. Watch the **Publish to pub.dev** workflow in GitHub Actions: once the `verify` job passes (strict SemVer tag, `pubspec.yaml`, and top `CHANGELOG.md` heading verification, Dart format/analyze/hygiene/tests, `dart pub publish --dry-run`, and C++17 ASan+UBSan native unit tests), approve the pending `pub-dev` environment deployment to mint the OIDC JWT and publish to pub.dev.
