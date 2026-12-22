@@ -1,0 +1,5 @@
+# Copyright 2026 Carlos Mendonça
+# SPDX-License-Identifier: BSD-3-Clause
+
+[tools]
+"asdf:flutter" = "3.50.3-stable"

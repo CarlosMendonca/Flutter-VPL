@@ -1,4 +1,6 @@
-# Exclude Nix / devenv contributor environment files from pub.dev archives.
+# Exclude contributor/dev toolchain and Nix / devenv files from pub.dev archives.
+mise.toml
+tool/
 flake.nix
 flake.lock
 devenv.nix
