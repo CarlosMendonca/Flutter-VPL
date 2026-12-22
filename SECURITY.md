@@ -16,8 +16,8 @@ The following versions of `video_player_linux` currently receive security update
 
 Instead, please report them privately using one of the following channels:
 
-1. **GitHub Private Vulnerability Reporting (Preferred)**: Submit a private advisory directly through [GitHub Security Advisories for `CarlosMendonca/video_player_linux`](https://github.com/CarlosMendonca/video_player_linux/security/advisories/new) (**Security -> Advisories -> Report a vulnerability**).
-2. **Direct Maintainer Contact**: If private vulnerability reporting is unavailable on a mirror or fork, contact the repository owner (`CarlosMendonca` via [GitHub](https://github.com/CarlosMendonca/video_player_linux)) with `[SECURITY] video_player_linux` in the subject line.
+1. **GitHub Private Vulnerability Reporting (Preferred)**: Submit a private advisory directly through [GitHub Security Advisories for `CarlosMendonca/Flutter-VPL`](https://github.com/CarlosMendonca/Flutter-VPL/security/advisories/new) (**Security -> Advisories -> Report a vulnerability**).
+2. **Direct Maintainer Contact**: If private vulnerability reporting is unavailable on a mirror or fork, contact the repository owner (`CarlosMendonca` via [GitHub](https://github.com/CarlosMendonca/Flutter-VPL)) with `[SECURITY] video_player_linux` in the subject line.
 
 ### What to Include
 - A clear description of the vulnerability and its potential impact.

@@ -1,10 +1,10 @@
 # video_player_linux
 
-[![CI](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/ci.yml/badge.svg)](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/codeql.yml/badge.svg)](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/codeql.yml)
+[![CI](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/ci.yml/badge.svg)](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/codeql.yml/badge.svg)](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/codeql.yml)
 [![pub package](https://img.shields.io/pub/v/video_player_linux.svg)](https://pub.dev/packages/video_player_linux)
 [![pub points](https://img.shields.io/pub/points/video_player_linux)](https://pub.dev/packages/video_player_linux/score)
-[![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CarlosMendonca/video_player_linux/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CarlosMendonca/Flutter-VPL/blob/main/LICENSE)
 [![platform](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)](https://docs.flutter.dev/platform-integration/linux/building)
 
 A lightweight, zero-config Linux implementation of [`package:video_player`](https://pub.dev/packages/video_player) backed by the system **GStreamer** multimedia stack, featuring zero-copy OpenGL textures (`FlTextureGL`) with automatic software pixel-buffer fallback (`FlPixelBufferTexture`).
@@ -421,8 +421,8 @@ This project is an independent personal open-source project and is not affiliate
 
 ## Documentation & Community
 
-- [GitHub Repository](https://github.com/CarlosMendonca/video_player_linux)
-- [Issue Tracker](https://github.com/CarlosMendonca/video_player_linux/issues)
+- [GitHub Repository](https://github.com/CarlosMendonca/Flutter-VPL)
+- [Issue Tracker](https://github.com/CarlosMendonca/Flutter-VPL/issues)
 - [Architecture & Protocol Reference](doc/architecture.md)
 - [Linux Distribution & Packaging Guide](doc/packaging.md)
 - [Changelog](CHANGELOG.md)

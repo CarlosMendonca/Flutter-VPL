@@ -9,7 +9,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report an issue! Please do **not** report security vulnerabilities here—see [SECURITY.md](https://github.com/CarlosMendonca/video_player_linux/blob/main/SECURITY.md) or submit a [GitHub Security Advisory](https://github.com/CarlosMendonca/video_player_linux/security/advisories/new) for private reporting instructions.
+        Thanks for taking the time to report an issue! Please do **not** report security vulnerabilities here—see [SECURITY.md](https://github.com/CarlosMendonca/Flutter-VPL/blob/main/SECURITY.md) or submit a [GitHub Security Advisory](https://github.com/CarlosMendonca/Flutter-VPL/security/advisories/new) for private reporting instructions.
 
   - type: textarea
     id: description

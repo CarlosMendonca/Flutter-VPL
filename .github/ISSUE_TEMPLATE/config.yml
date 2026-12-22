@@ -4,8 +4,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a Security Vulnerability
-    url: https://github.com/CarlosMendonca/video_player_linux/security/advisories/new
+    url: https://github.com/CarlosMendonca/Flutter-VPL/security/advisories/new
     about: Privately report security vulnerabilities via GitHub Security Advisories
   - name: Linux Distribution & Packaging Guide
-    url: https://github.com/CarlosMendonca/video_player_linux/blob/main/doc/packaging.md
+    url: https://github.com/CarlosMendonca/Flutter-VPL/blob/main/doc/packaging.md
     about: Setup and packaging guides for Flatpak, Snap, Debian/Ubuntu, Fedora, Arch, NixOS, and Gentoo

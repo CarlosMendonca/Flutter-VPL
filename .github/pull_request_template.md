@@ -28,4 +28,4 @@
 - [ ] All new public Dart APIs include DartDoc comments
 - [ ] `CHANGELOG.md` and documentation (`README.md`, `doc/`, `THIRD_PARTY_NOTICES.md`) updated as appropriate
 - [ ] Security boundaries (URI/asset/header validation, bounded allocations, thread marshaling) preserved
-- [ ] I agree that my contributions are licensed under this repository's [BSD-3-Clause License](https://github.com/CarlosMendonca/video_player_linux/blob/main/LICENSE) (no CLA required)
+- [ ] I agree that my contributions are licensed under this repository's [BSD-3-Clause License](https://github.com/CarlosMendonca/Flutter-VPL/blob/main/LICENSE) (no CLA required)

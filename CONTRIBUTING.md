@@ -12,7 +12,7 @@ This is a personal, experimental open-source project built and maintained on a *
 
 Pull requests and contributions may be accepted on a **best-effort basis**. Maintenance, pull request reviews, testing, and issue triage are **automated with the help of Gemini models**.
 
-- **No corporate CLA required:** This is a personal open-source repository (`https://github.com/CarlosMendonca/video_player_linux`) and does not require a corporate Contributor License Agreement.
+- **No corporate CLA required:** This is a personal open-source repository (`https://github.com/CarlosMendonca/Flutter-VPL`) and does not require a corporate Contributor License Agreement.
 - **BSD-3-Clause contributions:** By submitting a pull request to this personal open-source project, you agree that your contributions are licensed under the project's [BSD 3-Clause License](LICENSE) (`SPDX-License-Identifier: BSD-3-Clause`).
 
 ---
