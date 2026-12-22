@@ -57,3 +57,7 @@ rules.ninja
 .ninja_log
 linux/flutter/ephemeral/
 example/linux/flutter/ephemeral/
+
+# Nix / devenv local environments
+.devenv*
+.direnv/

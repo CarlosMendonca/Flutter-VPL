@@ -381,7 +381,7 @@ On headless servers, CI runners (`xvfb-run`), Docker containers, or systems with
 ### 4. Structured `missing_codec` `PlatformException` Diagnostics
 GStreamer `missing-plugin` bus messages are intercepted via `gstpbutils` and mapped to `PlatformException(code: 'missing_codec', message: ..., details: ...)` with:
 - `missingPlugins`: human-readable descriptions of missing demuxers/decoders
-- `suggestedPackages`: distro-tailored install hints (`apt`, `dnf`, `pacman`, and Flatpak `org.freedesktop.Platform.ffmpeg-full`)
+- `suggestedPackages`: distro-tailored install hints (`apt`, `dnf`, `pacman`, `emerge`, `nix`, and Flatpak `org.freedesktop.Platform.ffmpeg-full`)
 
 ### 5. Code & Security Hardening
 - **Strict Flutter-team Dart analyzer lints**: `strict-casts`, `strict-inference`, `strict-raw-types`, and full `flutter/packages` lint coverage (`--fatal-infos --fatal-warnings`).

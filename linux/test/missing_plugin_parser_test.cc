@@ -113,7 +113,7 @@ TEST(MissingPluginParserTest, ParsesVaapiHintsWithGentooAndNix) {
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "dnf: "));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer1-vaapi"));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "pacman: "));
-  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer-vaapi"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gst-plugin-va"));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
                                 "emerge: media-plugins/gst-plugins-vaapi "
                                 "media-libs/gst-plugins-bad"));

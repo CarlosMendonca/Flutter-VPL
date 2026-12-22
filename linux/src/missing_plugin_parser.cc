@@ -47,7 +47,7 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
                    "vavp9", "vaav1"})) {
     AppendUnique(hints, "apt: gstreamer1.0-vaapi gstreamer1.0-plugins-bad");
     AppendUnique(hints, "dnf: gstreamer1-vaapi gstreamer1-plugins-bad-free");
-    AppendUnique(hints, "pacman: gstreamer-vaapi gst-plugins-bad");
+    AppendUnique(hints, "pacman: gst-plugin-va gst-plugins-bad");
     AppendUnique(
         hints,
         "emerge: media-plugins/gst-plugins-vaapi media-libs/gst-plugins-bad");
