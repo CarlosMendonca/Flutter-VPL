@@ -1,0 +1,31 @@
+name: Feature Request
+description: Suggest a capability or improvement for video_player_linux
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remember that `video_player_linux` implements Flutter's federated `video_player_platform_interface`. Feature requests that require new cross-platform APIs should align with `package:video_player_platform_interface`.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement / use case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, GStreamer capability, or diagnostic improvement you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative packages you have evaluated.

@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a playback, renderer, build, or crash issue in video_player_linux
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue! Please do **not** report security vulnerabilities here—see [SECURITY.md](../../SECURITY.md) for private reporting instructions.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Minimal code snippet, media container/codec (e.g., MP4 H.264/AAC, WebM VP9/Opus), and reproduction steps.
+    validations:
+      required: true
+
+  - type: input
+    id: package-version
+    attributes:
+      label: video_player_linux & video_player versions
+      placeholder: "video_player_linux: 0.1.0, video_player: 2.9.x"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Linux environment
+      description: Please include distribution, desktop environment, display server, GPU, and Flutter/GStreamer versions.
+      value: |
+        - Distro & version:
+        - Desktop / Display server (Wayland / X11 / Xvfb):
+        - Packaging (host / Flatpak / Snap):
+        - GPU & driver:
+        - `flutter --version`:
+        - `gst-launch-1.0 --version`:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: renderer
+    attributes:
+      label: Renderer behavior
+      description: Does forcing `VIDEO_PLAYER_LINUX_RENDERER=software` change the behavior?
+      options:
+        - "Fails in both auto (GL) and software"
+        - "Fails in auto (GL), works in software"
+        - "Only tested with default (auto)"
+        - "Not applicable (build/compile issue)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs & diagnostics
+      description: Output from `VideoPlayerLinuxDiagnostics`, `PlatformException` details, `GST_DEBUG=2`, or `vainfo` (if relevant).
+      render: shell
