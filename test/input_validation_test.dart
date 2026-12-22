@@ -46,6 +46,9 @@ void main() {
       'data:video/mp4;base64,AAAA',
       'vbscript:msgbox(1)',
       'file:///etc/passwd',
+      'rtp://239.0.0.1:5004',
+      'udp://127.0.0.1:1234',
+      'mms://example.com/stream',
       'https://',
       'http://example.com/a\r\nInjected: yes',
       'https://example.com/a\x00.mp4',
@@ -71,6 +74,27 @@ void main() {
         },
       );
     }
+
+    test('accepts allowed network schemes (http, https, rtsp, rtmp)', () async {
+      for (final String uri in <String>[
+        'http://example.com/video.mp4',
+        'https://example.com/video.mp4',
+        'rtsp://stream.example.com:554/live',
+        'rtmp://live.example.com/app/stream',
+      ]) {
+        final int? id = await plugin.createWithOptions(
+          VideoCreationOptions(
+            dataSource: DataSource(
+              sourceType: DataSourceType.network,
+              uri: uri,
+            ),
+            viewType: VideoViewType.textureView,
+          ),
+        );
+        expect(id, 1);
+      }
+      expect(methodLog, hasLength(4));
+    });
 
     test('rejects null URI for network source', () async {
       await expectLater(

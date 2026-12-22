@@ -11,23 +11,10 @@ const Set<String> _allowedNetworkSchemes = <String>{
   'http',
   'https',
   'rtsp',
-  'rtsps',
   'rtmp',
-  'rtmps',
-  'rtp',
-  'udp',
-  'mms',
 };
 
-const Set<String> _hostRequiredSchemes = <String>{
-  'http',
-  'https',
-  'rtsp',
-  'rtsps',
-  'rtmp',
-  'rtmps',
-  'mms',
-};
+const Set<String> _hostRequiredSchemes = _allowedNetworkSchemes;
 
 final RegExp _schemePrefixPattern = RegExp('^[a-zA-Z][a-zA-Z0-9+.-]*:');
 final RegExp _rfc7230TokenPattern = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");

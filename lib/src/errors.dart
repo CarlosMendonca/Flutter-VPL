@@ -64,17 +64,64 @@ final class MissingCodecException implements Exception {
   /// Original [PlatformException], if parsed from one.
   final PlatformException? cause;
 
-  /// Returns a human-readable package installation hint for Debian/Ubuntu-like
-  /// distributions when [suggestedPackages] is non-empty, or a general
-  /// GStreamer plugins guidance message otherwise.
+  /// Returns a human-readable package installation hint derived from
+  /// [suggestedPackages] (supporting both distro-prefixed entries such as
+  /// `'apt: ...'`, `'dnf: ...'`, `'pacman: ...'`, `'flatpak: ...'` and bare
+  /// package names), or a general GStreamer plugins guidance message if empty.
   String get installHint {
-    if (suggestedPackages.isNotEmpty) {
-      return 'Install the required GStreamer codec packages (e.g., '
-          'sudo apt install ${suggestedPackages.join(' ')}).';
+    if (suggestedPackages.isEmpty) {
+      return 'Install GStreamer codec plugin packages (such as '
+          'gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, '
+          'gstreamer1.0-plugins-ugly, and gstreamer1.0-libav).';
     }
-    return 'Install GStreamer codec plugin packages (such as '
-        'gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, '
-        'gstreamer1.0-plugins-ugly, and gstreamer1.0-libav).';
+
+    final formattedCommands = <String>[];
+    final barePackages = <String>[];
+
+    for (final String rawEntry in suggestedPackages) {
+      final String entry = rawEntry.trim();
+      if (entry.isEmpty) {
+        continue;
+      }
+      final int colonIndex = entry.indexOf(':');
+      if (colonIndex > 0) {
+        final String prefix = entry
+            .substring(0, colonIndex)
+            .trim()
+            .toLowerCase();
+        final String payload = entry.substring(colonIndex + 1).trim();
+        if (payload.isEmpty) {
+          continue;
+        }
+        switch (prefix) {
+          case 'apt':
+            formattedCommands.add('sudo apt install $payload');
+          case 'dnf':
+            formattedCommands.add('sudo dnf install $payload');
+          case 'pacman':
+            formattedCommands.add('sudo pacman -S $payload');
+          case 'flatpak':
+            formattedCommands.add('flatpak install $payload');
+          default:
+            formattedCommands.add(entry);
+        }
+      } else {
+        barePackages.add(entry);
+      }
+    }
+
+    if (barePackages.isNotEmpty) {
+      formattedCommands.add('sudo apt install ${barePackages.join(' ')}');
+    }
+
+    if (formattedCommands.isEmpty) {
+      return 'Install GStreamer codec plugin packages (such as '
+          'gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, '
+          'gstreamer1.0-plugins-ugly, and gstreamer1.0-libav).';
+    }
+
+    return 'Install the required GStreamer codec packages '
+        '(${formattedCommands.join('; ')}).';
   }
 
   @override
