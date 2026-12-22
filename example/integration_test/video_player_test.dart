@@ -87,16 +87,27 @@ void main() {
     testWidgets('example app boots with bundled asset and toggles play/pause', (
       WidgetTester tester,
     ) async {
+      Future<void> pumpUntilFound(
+        Finder finder, {
+        Duration timeout = const Duration(seconds: 3),
+        Duration step = const Duration(milliseconds: 50),
+      }) async {
+        final DateTime deadline = DateTime.now().add(timeout);
+        while (finder.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+          await tester.pump(step);
+        }
+      }
+
       await tester.pumpWidget(
         const VideoPlayerExampleApp(initialTab: VideoSourceTab.asset),
       );
 
       // Wait for GStreamer pipeline preroll under headless xvfb-run.
-      final DateTime deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (find.byType(VideoPlayer).evaluate().isEmpty &&
-          DateTime.now().isBefore(deadline)) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await pumpUntilFound(
+        find.byType(VideoPlayer),
+        timeout: const Duration(seconds: 10),
+        step: const Duration(milliseconds: 100),
+      );
 
       expect(find.byType(VideoPlayer), findsOneWidget);
 
@@ -104,11 +115,11 @@ void main() {
       expect(playPauseButton, findsOneWidget);
 
       await tester.tap(playPauseButton);
-      await tester.pump(const Duration(milliseconds: 200));
+      await pumpUntilFound(find.text('Pause'));
       expect(find.text('Pause'), findsOneWidget);
 
       await tester.tap(playPauseButton);
-      await tester.pump(const Duration(milliseconds: 200));
+      await pumpUntilFound(find.text('Play'));
       expect(find.text('Play'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
