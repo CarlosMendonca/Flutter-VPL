@@ -272,8 +272,8 @@ Control the rendering backend at runtime via `VIDEO_PLAYER_LINUX_RENDERER`:
 
 | Value | Behavior |
 | --- | --- |
-| `auto` *(default)* | Attempts Tier 1 zero-copy OpenGL (`FlTextureGL`) first and automatically falls back to Tier 2 software pixel buffers (`FlPixelBufferTexture`) if GL sharing or sink initialization fails. |
-| `gl` | Requests OpenGL texture rendering (`FlTextureGL`), falling back cleanly if unavailable unless GL support is disabled at compile time. |
+| `auto` *(default)* | Probes Flutter's raster-thread OpenGL/EGL context (`FlTextureGL`), upgrading to Tier 1 zero-copy `memory:GLMemory` on real hardware GPUs and automatically falling back to Tier 2 software pixel buffers (`FlPixelBufferTexture`) on software GL renderers (`llvmpipe`, `softpipe`, `swrast`, `lavapipe`, `swiftshader`) or if EGL wrapping/sink initialization fails. |
+| `gl` | Requests OpenGL texture rendering (`FlTextureGL`), still automatically falling back cleanly to Tier 2 `FlPixelBufferTexture` on software GL renderers, missing EGL contexts, or when GL support is disabled at compile time (`HAVE_GSTREAMER_GL=0`) so an unshared texture ID is never exposed. |
 | `software` | Forces Tier 2 CPU RGBA `FlPixelBufferTexture` rendering immediately. Ideal for headless CI (`xvfb-run`), virtual machines, or isolating GPU driver bugs. |
 
 ```bash
@@ -357,9 +357,9 @@ By combining `video_player` with `video_player_linux` (and `video_player_win` if
 +------+----------------------+  |   +--------+----------------------------+  |
 | Tier 1: FlTextureGL         |  |   | HW Decode Preroll Failure?          |  |
 | Zero-copy GstGLContext      |  |   | -> 1x auto retry skipping HW decode |  |
-| (Wayland/EGL or X11/GLX)    |  |   |    (autoplug-select: va*/nv*/v4l2*) |  |
+| (Flutter raster-thread EGL) |  |   |    (autoplug-select: va*/nv*/v4l2*) |  |
 +------+----------------------+  |   +--------+----------------------------+  |
-       | GL unavailable / fails  |            |                               |
+       | SW GL / EGL fails       |            |                               |
        | or RENDERER=software    |   +--------+----------------------------+  |
        | or HAVE_GSTREAMER_GL=0  |   | Audio Sink Unavailable (headless)?  |  |
        v                         |   | -> Silent playback via fakesink     |  |
@@ -373,8 +373,8 @@ By combining `video_player` with `video_player_linux` (and `video_player_win` if
 ```
 
 ### 1. Tiered Rendering Fallback
-- **Tier 1 (`gl_texture`)**: Uses `FlTextureGL` with a shared `GstGLContext` (supporting both Wayland/EGL and X11/GLX) for zero-copy GPU texture presentation.
-- **Tier 2 (`pixel_buffer`)**: If GL context sharing fails at runtime, if `VIDEO_PLAYER_LINUX_RENDERER=software` is set, or if `gstreamer-gl-1.0` was unavailable at compile time (`HAVE_GSTREAMER_GL=0`), the plugin transparently falls back to `FlPixelBufferTexture` fed by an RGBA `appsink` and emits a non-fatal `rendererFallback` diagnostic event.
+- **Tier 1 (`gl_texture`)**: Uses `FlTextureGL` by lazily probing Flutter's actual raster-thread `EGLDisplay`/`EGLContext` (avoiding GTK/GDK cross-context sharing completely) and wrapping it into `GstGLContext` on hardware GPUs, with `GstGLSyncMeta` synchronization and defensive `glIsTexture()` validation for zero-copy GPU texture presentation.
+- **Tier 2 (`pixel_buffer`)**: Automatically activates when software GL renderers (`llvmpipe`, `softpipe`, `swrast`, `lavapipe`, `swiftshader`) or Mesa software overrides are detected, when EGL wrapping or `glIsTexture()` validation fails at runtime, when `VIDEO_PLAYER_LINUX_RENDERER=software` is set, or when `gstreamer-gl-1.0` was unavailable at compile time (`HAVE_GSTREAMER_GL=0`). The plugin routes frames through `FlPixelBufferTexture` fed by an RGBA `appsink` and emits a non-fatal `rendererFallback` diagnostic event.
 
 ### 2. Hardware-Decoder Preroll Retry -> Software Decoding Fallback
 Broken or outdated VA-API, NVDEC, or V4L2 drivers can fail during pipeline preroll. When a hardware decoder triggers a preroll decode error, `FallbackPolicy` performs a single automatic retry that skips hardware decoders (`va*`, `vaapi*`, `nv*`, `v4l2*`, and `Hardware`-klass factories) per player via GStreamer's `autoplug-select` signal so playback recovers cleanly using software decoding without mutating global plugin ranks.
@@ -392,7 +392,7 @@ GStreamer `missing-plugin` bus messages are intercepted via `gstpbutils` and map
 - **Defense-in-depth input validation (Dart + C++)**: Strict URI scheme allowlist (`http`, `https`, `file`, `rtsp`, `rtmp`), asset path canonicalization rejecting `..` traversal, null bytes, and escapes outside `data/flutter_assets`, HTTP header CRLF (`\r`/`\n`) injection rejection, and numeric range validation (`volume`, `speed > 0`, `positionMs >= 0`).
 - **Bounded frame allocations**: `FrameBuffer` validates `width * height * 4` with overflow-safe arithmetic and a strict upper memory cap before allocating RGBA buffers, protecting against malformed or adversarial media headers.
 - **C/C++ compiler hardening**: Built with `-Wall -Wextra -Werror -Wformat=2 -Wformat-security -fstack-protector-strong` and `-D_FORTIFY_SOURCE=2` on optimized builds.
-- **Sanitizer-verified native unit tests**: Core C++ modules (`UriValidator`, `MissingPluginParser`, `FallbackPolicy`, `FrameBuffer`, `EventQueue`) are tested under AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan) in CI.
+- **Sanitizer-verified native unit tests & pixel-verified integration tests**: Core C++ modules (`UriValidator`, `MissingPluginParser`, `FallbackPolicy`, `GlResourceTracker`, `FrameBuffer`, `EventQueue`) are tested under AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan), and headless Linux `integration_test` suites verify actual rendered RGBA color-bar pixels from `VideoPlayer` via `RepaintBoundary.toImage()`.
 - **Thread marshaling & race-free events**: All GStreamer streaming/bus thread callbacks marshal onto the GTK/GLib main thread via `g_idle_add`, and a thread-safe FIFO `EventQueue` buffers early events until Dart subscribes to the per-player `EventChannel`.
 - **Continuous CI & CodeQL auditing**: Automated Dart analysis/tests, `pana` & `pub publish --dry-run` checks, ASan/UBSan C++ tests, headless `xvfb-run` integration tests, Dependabot updates, and GitHub CodeQL (`cpp` and `actions`) scanning.
 
