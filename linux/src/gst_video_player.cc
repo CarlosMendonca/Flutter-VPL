@@ -1162,6 +1162,29 @@ void GstVideoPlayer::ScheduleEventFlush() {
   g_idle_add(OnIdleFlushEvents, ctx);
 }
 
+void GstVideoPlayer::ScheduleTextureFrameAvailable() {
+  if (!alive_token_->load(std::memory_order_acquire)) {
+    return;
+  }
+  bool expected = false;
+  if (!frame_notify_pending_.compare_exchange_strong(
+          expected, true, std::memory_order_acq_rel)) {
+    return;
+  }
+  auto* ctx = new MainThreadContext{this, alive_token_};
+  g_idle_add(OnIdleMarkTextureFrameAvailable, ctx);
+}
+
+void GstVideoPlayer::MarkTextureFrameAvailableOnMainThread() {
+  // Clear pending flag before notifying Flutter so any frame arriving
+  // concurrently on GStreamer's streaming thread schedules a follow-up notify.
+  frame_notify_pending_.store(false, std::memory_order_release);
+  if (!disposed_ && texture_registrar_ != nullptr && texture_ != nullptr) {
+    fl_texture_registrar_mark_texture_frame_available(texture_registrar_,
+                                                      texture_);
+  }
+}
+
 void GstVideoPlayer::FlushEventsOnMainThread() {
   if (disposed_ || event_channel_ == nullptr) {
     return;
@@ -1803,10 +1826,7 @@ GstFlowReturn GstVideoPlayer::HandleVideoSample(GstSample* sample) {
       gl_texture_ != nullptr) {
     vpl_gl_texture_set_sample(gl_texture_, sample);
     gst_sample_unref(sample);
-    if (texture_registrar_ != nullptr && texture_ != nullptr) {
-      fl_texture_registrar_mark_texture_frame_available(texture_registrar_,
-                                                        texture_);
-    }
+    ScheduleTextureFrameAvailable();
     return GST_FLOW_OK;
   }
 #endif
@@ -1828,9 +1848,8 @@ GstFlowReturn GstVideoPlayer::HandleVideoSample(GstSample* sample) {
           static_cast<size_t>(GST_VIDEO_FRAME_PLANE_STRIDE(&frame, 0));
       const bool wrote = frame_buffer_->WriteFrame(data, width, height, stride);
       gst_video_frame_unmap(&frame);
-      if (wrote && texture_registrar_ != nullptr && texture_ != nullptr) {
-        fl_texture_registrar_mark_texture_frame_available(texture_registrar_,
-                                                          texture_);
+      if (wrote) {
+        ScheduleTextureFrameAvailable();
       }
     }
   }
@@ -1931,6 +1950,15 @@ gboolean GstVideoPlayer::OnIdleFlushEvents(gpointer user_data) {
       static_cast<MainThreadContext*>(user_data));
   if (ctx->alive->load(std::memory_order_acquire) && ctx->player != nullptr) {
     ctx->player->FlushEventsOnMainThread();
+  }
+  return G_SOURCE_REMOVE;
+}
+
+gboolean GstVideoPlayer::OnIdleMarkTextureFrameAvailable(gpointer user_data) {
+  std::unique_ptr<MainThreadContext> ctx(
+      static_cast<MainThreadContext*>(user_data));
+  if (ctx->alive->load(std::memory_order_acquire) && ctx->player != nullptr) {
+    ctx->player->MarkTextureFrameAvailableOnMainThread();
   }
   return G_SOURCE_REMOVE;
 }

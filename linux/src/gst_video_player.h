@@ -135,11 +135,13 @@ class GstVideoPlayer {
   void AttachSourceAndDecoderSignals();
   bool RebuildPipelineForFallback(std::string* out_error_message);
 
-  // Event queuing & GLib main-thread flushing.
+  // Event queuing & GLib main-thread marshaling.
   void EnqueueEvent(PlayerEvent event);
   void ScheduleEventFlush();
   void FlushEventsOnMainThread();
   void SendEventToChannel(const PlayerEvent& event);
+  void ScheduleTextureFrameAvailable();
+  void MarkTextureFrameAvailableOnMainThread();
 
   // GStreamer bus & pad/appsink handlers.
   GstBusSyncReply HandleSyncBusMessage(GstMessage* message);
@@ -170,6 +172,7 @@ class GstVideoPlayer {
                                               FlValue* args,
                                               gpointer user_data);
   static gboolean OnIdleFlushEvents(gpointer user_data);
+  static gboolean OnIdleMarkTextureFrameAvailable(gpointer user_data);
   static GstBusSyncReply OnSyncBusMessage(GstBus* bus,
                                           GstMessage* message,
                                           gpointer user_data);
@@ -218,6 +221,7 @@ class GstVideoPlayer {
   // race with main-thread fallback_policy_ transitions.
   std::atomic<RendererType> active_renderer_atomic_{RendererType::kPixelBuffer};
   std::atomic<bool> software_decode_forced_atomic_{false};
+  std::atomic<bool> frame_notify_pending_{false};
 
   GstElement* pipeline_ = nullptr;
   GstElement* appsink_ = nullptr;
