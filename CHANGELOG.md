@@ -1,0 +1,8 @@
+## 0.1.0
+
+* Initial release of `video_player_linux`, a lightweight, zero-config federated Linux implementation of `package:video_player` backed by the system GStreamer multimedia framework (`playbin3` with `playbin` fallback).
+* Implements `VideoPlayerPlatform` (`video_player_platform_interface ^6.9.0`) with support for network URLs (including custom HTTP headers), local files, bundled Flutter assets, looping, volume, playback speed, seeking, buffering updates, display sleep inhibition, and audio/video track inspection and selection.
+* Adds tiered rendering architecture: Tier 1 zero-copy OpenGL textures (`FlTextureGL` with Wayland/EGL and X11/GLX `GstGLContext` sharing) with automatic fallback to Tier 2 software pixel buffers (`FlPixelBufferTexture`), optional compile-time degradation when `gstreamer-gl-1.0` is absent, and runtime control via `VIDEO_PLAYER_LINUX_RENDERER=auto|gl|software`.
+* Adds automatic single-retry fallback from failing hardware video decoders (`va*`/`vaapi*`/`nv*`/`v4l2*`) to software decoding, plus automatic silent `fakesink` audio fallback on headless or audio-less Linux systems.
+* Adds structured `PlatformException` error reporting (including `missing_codec` with `missingPlugins` and Linux distro package hints) and runtime diagnostics via `VideoPlayerLinux.getDiagnostics`.
+* Hardens Dart and native C++17 layers with URI scheme allowlisting, asset path-traversal canonicalization, HTTP header CRLF sanitization, overflow-checked bounded RGBA frame allocations, GLib main-thread marshaling, FIFO `EventChannel` buffering, strict compiler hardening flags, and ASan/UBSan native unit tests.
