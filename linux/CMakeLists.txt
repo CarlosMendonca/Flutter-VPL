@@ -86,6 +86,7 @@ set(VPL_SOURCES
   "src/uri_validator.cc"
   "src/missing_plugin_parser.cc"
   "src/fallback_policy.cc"
+  "src/gl_resource_tracker.cc"
   "src/frame_buffer.cc"
   "src/event_queue.cc"
   "src/pixel_buffer_texture.cc"

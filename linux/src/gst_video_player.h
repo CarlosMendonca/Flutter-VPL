@@ -142,6 +142,13 @@ class GstVideoPlayer {
   void ScheduleTextureFrameAvailable();
   void MarkTextureFrameAvailableOnMainThread();
 
+#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
+  void HandleGlProbeResultOnMainThread(FlutterGlProbeResult result);
+  void HandleGlRuntimeErrorOnMainThread(const std::string& reason);
+  static gboolean OnIdleGlProbeResult(gpointer user_data);
+  static gboolean OnIdleGlRuntimeError(gpointer user_data);
+#endif
+
   // GStreamer bus & pad/appsink handlers.
   GstBusSyncReply HandleSyncBusMessage(GstMessage* message);
   gboolean HandleBusMessage(GstMessage* message);
@@ -207,7 +214,7 @@ class GstVideoPlayer {
   VplPixelBufferTexture* pixel_buffer_texture_ = nullptr;
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
   VplGlTexture* gl_texture_ = nullptr;
-  SharedGstGlContext shared_gl_context_;
+  FlutterGstGlContext shared_gl_context_;
 #endif
 
   std::shared_ptr<FrameBuffer> frame_buffer_;
@@ -216,9 +223,13 @@ class GstVideoPlayer {
 
   PlayerCreateOptions options_;
   FallbackPolicy fallback_policy_;
+  // Tracks whether the currently active GStreamer pipeline uses the GL sink
+  // (`glupload ! glcolorconvert ! appsink(memory:GLMemory)`) versus the Tier 2
+  // CPU RGBA sink (`videoconvert ! appsink(RGBA)`).
+  bool pipeline_uses_gl_sink_ = false;
   // Lock-free atomic mirrors for GStreamer streaming threads so they never
-  // race with main-thread fallback_policy_ transitions.
-  std::atomic<RendererType> active_renderer_atomic_{RendererType::kPixelBuffer};
+  // race with main-thread fallback_policy_ or pipeline transitions.
+  std::atomic<bool> pipeline_uses_gl_sink_atomic_{false};
   std::atomic<bool> software_decode_forced_atomic_{false};
   std::atomic<bool> frame_notify_pending_{false};
 
@@ -240,6 +251,7 @@ class GstVideoPlayer {
   double volume_ = 1.0;
   double playback_speed_ = 1.0;
   std::optional<double> pending_speed_;
+  std::optional<int64_t> pending_restore_position_ms_;
   int32_t rotation_correction_ = 0;
   std::optional<std::string> video_codec_;
   std::optional<std::string> audio_codec_;

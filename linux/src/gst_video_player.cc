@@ -15,6 +15,7 @@
 #include <sstream>
 #include <utility>
 
+#include "gl_resource_tracker.h"
 #include "uri_validator.h"
 
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
@@ -23,6 +24,20 @@
 
 namespace video_player_linux {
 namespace {
+
+#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
+struct GlProbeIdleContext {
+  GstVideoPlayer* player = nullptr;
+  std::shared_ptr<std::atomic<bool>> alive;
+  FlutterGlProbeResult result;
+};
+
+struct GlRuntimeErrorIdleContext {
+  GstVideoPlayer* player = nullptr;
+  std::shared_ptr<std::atomic<bool>> alive;
+  std::string reason;
+};
+#endif
 
 constexpr char kEventChannelPrefix[] =
     "plugins.flutter.io/video_player_linux/videoEvents";
@@ -291,6 +306,11 @@ bool GstVideoPlayer::Create(const PlayerCreateOptions& options,
                                        OnEventCancel, this, nullptr);
 
   // 2. Select Tier 1 (GL texture) vs Tier 2 (pixel buffer) via FallbackPolicy.
+  //    We NEVER create or share a GDK OpenGL context (Flutter's FlOpenGLManager
+  //    uses its own independent EGLContext share group). Instead, unless a
+  //    headless view, environment hint, or cached raster-thread probe already
+  //    ruled out hardware GL, we register VplGlTexture in safe CPU-upload mode
+  //    and probe Flutter's real EGLContext lazily inside populate().
   const RendererPreference pref =
       ParseRendererPreference(ReadEnvOptional("VIDEO_PLAYER_LINUX_RENDERER"));
 
@@ -301,22 +321,61 @@ bool GstVideoPlayer::Create(const PlayerCreateOptions& options,
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
   compile_time_gl = true;
   if (pref != RendererPreference::kSoftware) {
-    runtime_gl =
-        TryCreateSharedGstGlContext(view_, &shared_gl_context_,
-                                    &gl_unavailable_reason);
+    if (view_ == nullptr) {
+      runtime_gl = false;
+      gl_unavailable_reason =
+          "Flutter FlView unavailable (headless engine mode)";
+    } else if (const auto env_sw_reason = DetectSoftwareGlFromEnv(
+                   ReadEnvOptional("LIBGL_ALWAYS_SOFTWARE"),
+                   ReadEnvOptional("GALLIUM_DRIVER"),
+                   ReadEnvOptional("MESA_LOADER_DRIVER_OVERRIDE"));
+               env_sw_reason.has_value()) {
+      runtime_gl = false;
+      gl_unavailable_reason = *env_sw_reason;
+    } else if (GlobalGlProbeCache().GetState() ==
+               GlProbeCache::State::kUnavailable) {
+      runtime_gl = false;
+      gl_unavailable_reason =
+          GlobalGlProbeCache().GetUnavailableReason().value_or(
+              "OpenGL texture sharing unavailable; using pixel buffer renderer");
+    } else {
+      // Eligible for lazy Flutter EGLContext probe on the raster thread.
+      runtime_gl = true;
+    }
   }
 #endif
 
   const RendererType selected_renderer = fallback_policy_.Initialize(
       compile_time_gl, pref, runtime_gl, gl_unavailable_reason);
-  active_renderer_atomic_.store(selected_renderer, std::memory_order_release);
+  // Always start the pipeline with the safe Tier 2 CPU RGBA sink until
+  // VplGlTexture::populate() verifies Flutter's real hardware EGLContext on
+  // the raster thread. This prevents blocking initialize() before the widget
+  // mounts and guarantees GStreamer never creates an unshared GL context.
+  pipeline_uses_gl_sink_ = false;
+  pipeline_uses_gl_sink_atomic_.store(false, std::memory_order_release);
   software_decode_forced_atomic_.store(fallback_policy_.software_decode_forced(),
                                        std::memory_order_release);
 
   // 3. Create & register the Flutter texture.
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
   if (selected_renderer == RendererType::kGlTexture) {
-    gl_texture_ = vpl_gl_texture_new(frame_buffer_);
+    auto alive = alive_token_;
+    auto probe_cb = [this, alive](FlutterGlProbeResult result) {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      auto* ctx = new GlProbeIdleContext{this, alive, std::move(result)};
+      g_idle_add(OnIdleGlProbeResult, ctx);
+    };
+    auto runtime_err_cb = [this, alive](std::string reason) {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      auto* ctx = new GlRuntimeErrorIdleContext{this, alive, std::move(reason)};
+      g_idle_add(OnIdleGlRuntimeError, ctx);
+    };
+    gl_texture_ = vpl_gl_texture_new(frame_buffer_, std::move(probe_cb),
+                                     std::move(runtime_err_cb));
     texture_ = FL_TEXTURE(g_object_ref(gl_texture_));
   } else {
     pixel_buffer_texture_ = vpl_pixel_buffer_texture_new(frame_buffer_);
@@ -342,36 +401,6 @@ bool GstVideoPlayer::Create(const PlayerCreateOptions& options,
 
   // 4. Construct and preroll the GStreamer pipeline.
   if (!BuildAndStartPipeline(out_error_code, out_error_message)) {
-    // If Tier 1 GL sink creation failed synchronously, immediately degrade to
-    // Tier 2 software pixel_buffer before failing create().
-    if (fallback_policy_.active_renderer() == RendererType::kGlTexture) {
-      const std::string gl_fail_reason =
-          (out_error_message != nullptr && !out_error_message->empty())
-              ? *out_error_message
-              : "Failed to construct GStreamer GL video sink";
-      const auto transition =
-          fallback_policy_.OnGlRendererFailure(gl_fail_reason);
-      if (transition.has_value()) {
-        active_renderer_atomic_.store(fallback_policy_.active_renderer(),
-                                      std::memory_order_release);
-#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
-        if (gl_texture_ != nullptr) {
-          vpl_gl_texture_enable_software_upload(gl_texture_);
-        }
-#endif
-        EnqueueEvent(RendererFallbackEventData{
-            RendererTypeToWireString(transition->from_renderer),
-            RendererTypeToWireString(transition->to_renderer),
-            transition->reason,
-        });
-        if (BuildAndStartPipeline(out_error_code, out_error_message)) {
-          return true;
-        }
-      }
-      if (out_error_code != nullptr) {
-        *out_error_code = error_code::kRendererFallbackFailed;
-      }
-    }
     Dispose();
     return false;
   }
@@ -468,8 +497,8 @@ bool GstVideoPlayer::BuildAndStartPipeline(std::string* out_error_code,
     return false;
   }
 
-  const bool use_gl_sink =
-      (fallback_policy_.active_renderer() == RendererType::kGlTexture);
+  const bool use_gl_sink = pipeline_uses_gl_sink_;
+  pipeline_uses_gl_sink_atomic_.store(use_gl_sink, std::memory_order_release);
   GstElement* video_sink = BuildVideoSink(use_gl_sink);
   if (video_sink == nullptr) {
     if (out_error_code != nullptr) {
@@ -1142,6 +1171,21 @@ DiagnosticsSnapshot GstVideoPlayer::GetDiagnostics() const {
   snap.fallback_reason = fallback_policy_.fallback_reason();
   snap.gstreamer_version = GetGStreamerVersionString();
 
+#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
+  // Reflect a raster-thread probe rejection immediately even if the main-thread
+  // idle callback has not drained yet.
+  if (fallback_policy_.active_renderer() == RendererType::kGlTexture &&
+      gl_texture_ != nullptr) {
+    if (const auto probe_fallback =
+            vpl_gl_texture_get_fallback_reason(gl_texture_);
+        probe_fallback.has_value()) {
+      snap.renderer_type =
+          RendererTypeToWireString(RendererType::kPixelBuffer);
+      snap.fallback_reason = probe_fallback;
+    }
+  }
+#endif
+
   std::lock_guard<std::mutex> lock(state_mutex_);
   snap.video_codec = video_codec_;
   snap.audio_codec = audio_codec_;
@@ -1440,6 +1484,7 @@ void GstVideoPlayer::HandleAsyncDone() {
 
   InitializedEventData init_event;
   std::optional<double> pending_speed_to_apply;
+  std::optional<int64_t> restore_position_ms;
   bool emit_init = false;
 
   {
@@ -1470,10 +1515,17 @@ void GstVideoPlayer::HandleAsyncDone() {
       pending_speed_to_apply = pending_speed_;
       pending_speed_.reset();
     }
+    if (pending_restore_position_ms_.has_value()) {
+      restore_position_ms = pending_restore_position_ms_;
+      pending_restore_position_ms_.reset();
+    }
   }
 
   if (emit_init) {
     EnqueueEvent(std::move(init_event));
+  }
+  if (restore_position_ms.has_value() && *restore_position_ms > 0) {
+    SeekTo(*restore_position_ms, nullptr);
   }
   if (pending_speed_to_apply.has_value()) {
     ApplyPlaybackSpeed(*pending_speed_to_apply);
@@ -1684,14 +1736,20 @@ void GstVideoPlayer::HandleErrorMessage(GstMessage* message) {
 
   // Tiered Fallback 2: Runtime GL sink failure -> software pixel_buffer.
   if (fallback_policy_.active_renderer() == RendererType::kGlTexture &&
-      IsGlElement(GST_MESSAGE_SRC(message))) {
+      pipeline_uses_gl_sink_ &&
+      (IsGlElement(GST_MESSAGE_SRC(message)) ||
+       GST_MESSAGE_SRC(message) == GST_OBJECT(appsink_))) {
     // Stop streaming threads before mutating renderer state or switching
     // VplGlTexture to software upload.
     TeardownPipeline();
+    pipeline_uses_gl_sink_ = false;
+    pipeline_uses_gl_sink_atomic_.store(false, std::memory_order_release);
+#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
+    shared_gl_context_.Reset();
+    GlobalGlProbeCache().RecordUnavailable(err_msg);
+#endif
     const auto transition = fallback_policy_.OnGlRendererFailure(err_msg);
     if (transition.has_value()) {
-      active_renderer_atomic_.store(fallback_policy_.active_renderer(),
-                                    std::memory_order_release);
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
       if (gl_texture_ != nullptr) {
         vpl_gl_texture_enable_software_upload(gl_texture_);
@@ -1820,8 +1878,7 @@ GstFlowReturn GstVideoPlayer::HandleVideoSample(GstSample* sample) {
   }
 
 #if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
-  if (active_renderer_atomic_.load(std::memory_order_acquire) ==
-          RendererType::kGlTexture &&
+  if (pipeline_uses_gl_sink_atomic_.load(std::memory_order_acquire) &&
       gl_texture_ != nullptr) {
     vpl_gl_texture_set_sample(gl_texture_, sample);
     gst_sample_unref(sample);
@@ -1961,6 +2018,139 @@ gboolean GstVideoPlayer::OnIdleMarkTextureFrameAvailable(gpointer user_data) {
   }
   return G_SOURCE_REMOVE;
 }
+
+#if defined(HAVE_GSTREAMER_GL) && HAVE_GSTREAMER_GL
+void GstVideoPlayer::HandleGlProbeResultOnMainThread(
+    FlutterGlProbeResult result) {
+  if (disposed_) {
+    return;
+  }
+
+  if (!result.usable_for_gl_texture || !result.shared_context.IsValid()) {
+    pipeline_uses_gl_sink_ = false;
+    pipeline_uses_gl_sink_atomic_.store(false, std::memory_order_release);
+    if (gl_texture_ != nullptr) {
+      vpl_gl_texture_enable_software_upload(gl_texture_);
+    }
+    const auto transition =
+        fallback_policy_.OnGlRendererFailure(result.fallback_reason);
+    if (transition.has_value()) {
+      EnqueueEvent(RendererFallbackEventData{
+          RendererTypeToWireString(transition->from_renderer),
+          RendererTypeToWireString(transition->to_renderer),
+          transition->reason,
+      });
+    }
+    // Pipeline is already running the safe Tier 2 CPU RGBA sink — no rebuild
+    // required!
+    return;
+  }
+
+  if (fallback_policy_.active_renderer() != RendererType::kGlTexture) {
+    return;
+  }
+
+  bool is_live = false;
+  bool should_play = false;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    is_live = is_live_;
+    should_play = desired_playing_;
+  }
+  const int64_t current_pos_ms = (!is_live) ? GetPositionMs() : 0;
+  if (current_pos_ms > 0) {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    pending_restore_position_ms_ = current_pos_ms;
+  }
+
+  // Tear down the temporary CPU RGBA pipeline before installing Flutter's
+  // wrapped GstGLContext so HandleSyncBusMessage never races with mutation.
+  TeardownPipeline();
+  shared_gl_context_ = std::move(result.shared_context);
+  pipeline_uses_gl_sink_ = true;
+  pipeline_uses_gl_sink_atomic_.store(true, std::memory_order_release);
+
+  std::string err_code;
+  std::string err_msg;
+  if (BuildAndStartPipeline(&err_code, &err_msg)) {
+    if (should_play && pipeline_ != nullptr) {
+      gst_element_set_state(pipeline_, GST_STATE_PLAYING);
+    }
+    return;
+  }
+
+  // Upgrade to GL sink failed synchronously: revert cleanly to Tier 2 CPU RGBA.
+  TeardownPipeline();
+  shared_gl_context_.Reset();
+  pipeline_uses_gl_sink_ = false;
+  pipeline_uses_gl_sink_atomic_.store(false, std::memory_order_release);
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    pending_restore_position_ms_.reset();
+  }
+  const std::string fail_reason =
+      err_msg.empty()
+          ? "Failed to construct GStreamer OpenGL video sink; "
+            "using pixel buffer renderer"
+          : err_msg;
+  GlobalGlProbeCache().RecordUnavailable(fail_reason);
+  if (gl_texture_ != nullptr) {
+    vpl_gl_texture_enable_software_upload(gl_texture_);
+  }
+  const auto transition = fallback_policy_.OnGlRendererFailure(fail_reason);
+  if (transition.has_value()) {
+    EnqueueEvent(RendererFallbackEventData{
+        RendererTypeToWireString(transition->from_renderer),
+        RendererTypeToWireString(transition->to_renderer),
+        transition->reason,
+    });
+  }
+  std::string rebuild_err;
+  RebuildPipelineForFallback(&rebuild_err);
+}
+
+void GstVideoPlayer::HandleGlRuntimeErrorOnMainThread(
+    const std::string& reason) {
+  if (disposed_) {
+    return;
+  }
+  TeardownPipeline();
+  shared_gl_context_.Reset();
+  pipeline_uses_gl_sink_ = false;
+  pipeline_uses_gl_sink_atomic_.store(false, std::memory_order_release);
+  if (gl_texture_ != nullptr) {
+    vpl_gl_texture_enable_software_upload(gl_texture_);
+  }
+  const auto transition = fallback_policy_.OnUnsharedGlTextureRejected(reason);
+  if (transition.has_value()) {
+    EnqueueEvent(RendererFallbackEventData{
+        RendererTypeToWireString(transition->from_renderer),
+        RendererTypeToWireString(transition->to_renderer),
+        transition->reason,
+    });
+    std::string rebuild_err;
+    RebuildPipelineForFallback(&rebuild_err);
+  }
+}
+
+gboolean GstVideoPlayer::OnIdleGlProbeResult(gpointer user_data) {
+  std::unique_ptr<GlProbeIdleContext> ctx(
+      static_cast<GlProbeIdleContext*>(user_data));
+  if (ctx->alive->load(std::memory_order_acquire) && ctx->player != nullptr) {
+    ctx->player->HandleGlProbeResultOnMainThread(std::move(ctx->result));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+gboolean GstVideoPlayer::OnIdleGlRuntimeError(gpointer user_data) {
+  std::unique_ptr<GlRuntimeErrorIdleContext> ctx(
+      static_cast<GlRuntimeErrorIdleContext*>(user_data));
+  if (ctx->alive->load(std::memory_order_acquire) && ctx->player != nullptr) {
+    ctx->player->HandleGlRuntimeErrorOnMainThread(ctx->reason);
+  }
+  return G_SOURCE_REMOVE;
+}
+#endif
 
 GstBusSyncReply GstVideoPlayer::OnSyncBusMessage(GstBus* /*bus*/,
                                                  GstMessage* message,

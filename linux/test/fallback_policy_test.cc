@@ -126,5 +126,137 @@ TEST(FallbackPolicyTest, AudioSinkFallbackTransitionsOnceToFakesink) {
   EXPECT_FALSE(policy.OnAudioSinkFailure("fakesink error"));
 }
 
+TEST(FallbackPolicyTest, DetectsSoftwareGlRenderersCaseInsensitively) {
+  // Known CPU/software OpenGL renderers in lowercase, uppercase, mixed-case,
+  // and realistic Mesa/Vulkan-over-CPU renderer strings.
+  EXPECT_TRUE(IsSoftwareGlRenderer("llvmpipe"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("LLVMPIPE"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("llvmpipe (LLVM 21.1.8, 256 bits)"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("softpipe"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("SoftPipe (Gallium 0.4)"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("swrast"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("Gallium 0.4 on SWRAST"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("lavapipe"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("zink Vulkan 1.3(llvmpipe (LLVM 19.1.0))"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("LavaPipe CPU Vulkan"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("SwiftShader"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("Google SwiftShader"));
+  EXPECT_TRUE(IsSoftwareGlRenderer("SWIFTSHADER Device (Subzero)"));
+
+  // Real hardware GPUs and empty strings must not match.
+  EXPECT_FALSE(IsSoftwareGlRenderer(""));
+  EXPECT_FALSE(IsSoftwareGlRenderer("Mesa Intel(R) Xe Graphics"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("Mesa Intel(R) UHD Graphics 630 (CFL GT2)"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("AMD Radeon RX 7900"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("AMD Radeon RX 7900 XTX (radeonsi, navi31)"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("NVIDIA GeForce RTX 4090"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("NVIDIA GeForce RTX 4090/PCIe/SSE2"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("Mali-G78"));
+  EXPECT_FALSE(IsSoftwareGlRenderer("Apple M2"));
+}
+
+TEST(FallbackPolicyTest, FormatsSoftwareGlFallbackReasonClearly) {
+  EXPECT_EQ(
+      FormatSoftwareGlFallbackReason("llvmpipe (LLVM 21.1.8, 256 bits)"),
+      "Software GL renderer detected (llvmpipe (LLVM 21.1.8, 256 bits)); "
+      "using pixel buffer renderer");
+  EXPECT_EQ(FormatSoftwareGlFallbackReason(""),
+            "Software GL renderer detected; using pixel buffer renderer");
+}
+
+TEST(FallbackPolicyTest, EvaluatesGlContextProbeDecisions) {
+  const auto no_egl = EvaluateGlContextProbe(false, "Mesa Intel(R) Xe Graphics");
+  EXPECT_FALSE(no_egl.usable_for_gl_texture);
+  EXPECT_FALSE(no_egl.fallback_reason.empty());
+
+  const auto empty_renderer = EvaluateGlContextProbe(true, "");
+  EXPECT_FALSE(empty_renderer.usable_for_gl_texture);
+  EXPECT_FALSE(empty_renderer.fallback_reason.empty());
+
+  const auto llvmpipe =
+      EvaluateGlContextProbe(true, "llvmpipe (LLVM 21.1.8, 256 bits)");
+  EXPECT_FALSE(llvmpipe.usable_for_gl_texture);
+  EXPECT_EQ(
+      llvmpipe.fallback_reason,
+      "Software GL renderer detected (llvmpipe (LLVM 21.1.8, 256 bits)); "
+      "using pixel buffer renderer");
+
+  const auto hw_gpu =
+      EvaluateGlContextProbe(true, "Mesa Intel(R) Xe Graphics");
+  EXPECT_TRUE(hw_gpu.usable_for_gl_texture);
+  EXPECT_TRUE(hw_gpu.fallback_reason.empty());
+}
+
+TEST(FallbackPolicyTest, DetectsSoftwareGlFromEnvironmentHints) {
+  EXPECT_FALSE(DetectSoftwareGlFromEnv(std::nullopt, std::nullopt, std::nullopt)
+                   .has_value());
+  EXPECT_FALSE(DetectSoftwareGlFromEnv(std::string("0"), std::string("radeonsi"),
+                                       std::string("iris"))
+                   .has_value());
+
+  const auto always_sw =
+      DetectSoftwareGlFromEnv(std::string("1"), std::nullopt, std::nullopt);
+  ASSERT_TRUE(always_sw.has_value());
+  EXPECT_NE(always_sw->find("LIBGL_ALWAYS_SOFTWARE"), std::string::npos);
+
+  const auto always_sw_true =
+      DetectSoftwareGlFromEnv(std::string("TRUE"), std::nullopt, std::nullopt);
+  EXPECT_TRUE(always_sw_true.has_value());
+
+  const auto gallium_sw = DetectSoftwareGlFromEnv(
+      std::nullopt, std::string("llvmpipe"), std::nullopt);
+  ASSERT_TRUE(gallium_sw.has_value());
+  EXPECT_NE(gallium_sw->find("llvmpipe"), std::string::npos);
+
+  const auto loader_sw = DetectSoftwareGlFromEnv(
+      std::nullopt, std::nullopt, std::string("swrast"));
+  ASSERT_TRUE(loader_sw.has_value());
+  EXPECT_NE(loader_sw->find("swrast"), std::string::npos);
+}
+
+TEST(FallbackPolicyTest, RoutesSoftwareGlProbeResultToPixelBuffer) {
+  FallbackPolicy policy;
+  ASSERT_EQ(policy.Initialize(true, RendererPreference::kAuto, true),
+            RendererType::kGlTexture);
+
+  // Hardware GPU probe keeps GL texture renderer active.
+  const auto hw_decision =
+      EvaluateGlContextProbe(true, "AMD Radeon RX 7900");
+  EXPECT_FALSE(policy.OnGlContextProbeResult(hw_decision).has_value());
+  EXPECT_EQ(policy.active_renderer(), RendererType::kGlTexture);
+  EXPECT_FALSE(policy.fallback_reason().has_value());
+
+  // Software GL probe transitions to pixel_buffer with clear reason.
+  const auto sw_decision =
+      EvaluateGlContextProbe(true, "llvmpipe (LLVM 21.1.8, 256 bits)");
+  const auto transition = policy.OnGlContextProbeResult(sw_decision);
+  ASSERT_TRUE(transition.has_value());
+  EXPECT_EQ(transition->from_renderer, RendererType::kGlTexture);
+  EXPECT_EQ(transition->to_renderer, RendererType::kPixelBuffer);
+  EXPECT_EQ(transition->reason, sw_decision.fallback_reason);
+  EXPECT_EQ(policy.active_renderer(), RendererType::kPixelBuffer);
+  ASSERT_TRUE(policy.fallback_reason().has_value());
+  EXPECT_EQ(*policy.fallback_reason(), sw_decision.fallback_reason);
+}
+
+TEST(FallbackPolicyTest, RejectsUnsharedGlTextureAndFallsBackOnce) {
+  FallbackPolicy policy;
+  ASSERT_EQ(policy.Initialize(true, RendererPreference::kGl, true),
+            RendererType::kGlTexture);
+
+  const auto transition = policy.OnUnsharedGlTextureRejected();
+  ASSERT_TRUE(transition.has_value());
+  EXPECT_EQ(transition->from_renderer, RendererType::kGlTexture);
+  EXPECT_EQ(transition->to_renderer, RendererType::kPixelBuffer);
+  EXPECT_NE(transition->reason.find("Unshared OpenGL texture ID"),
+            std::string::npos);
+  EXPECT_EQ(policy.active_renderer(), RendererType::kPixelBuffer);
+  ASSERT_TRUE(policy.fallback_reason().has_value());
+  EXPECT_EQ(*policy.fallback_reason(), transition->reason);
+
+  // Repeated rejection after fallback returns nullopt (no duplicate events).
+  EXPECT_FALSE(policy.OnUnsharedGlTextureRejected().has_value());
+}
+
 }  // namespace
 }  // namespace video_player_linux

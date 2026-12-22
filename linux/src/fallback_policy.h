@@ -6,14 +6,15 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace video_player_linux {
 
 // Active Flutter texture renderer tier.
 enum class RendererType {
-  // Tier 1: FlTextureGL + shared GstGLContext.
+  // Tier 1: FlTextureGL + Flutter-shared GstGLContext.
   kGlTexture,
-  // Tier 2: FlPixelBufferTexture + RGBA appsink.
+  // Tier 2: FlPixelBufferTexture (or CPU-upload fallback) + RGBA appsink.
   kPixelBuffer,
 };
 
@@ -31,12 +32,43 @@ struct RendererFallbackTransition {
   std::string reason;
 };
 
+// Decision returned by EvaluateGlContextProbe() after inspecting Flutter's
+// active EGL context and GL_RENDERER string on the raster thread.
+struct GlContextProbeDecision {
+  bool usable_for_gl_texture = false;
+  std::string fallback_reason;
+};
+
 // Wire string representation matching VideoPlayerLinuxRendererType.
 std::string RendererTypeToWireString(RendererType type);
 
 // Parses VIDEO_PLAYER_LINUX_RENDERER ("software", "gl", "auto", etc.).
 RendererPreference ParseRendererPreference(
     const std::optional<std::string>& env_value);
+
+// Returns true if `renderer` (from GL_RENDERER) identifies a CPU/software
+// OpenGL rasterizer (llvmpipe, softpipe, swrast, lavapipe, swiftshader),
+// matched case-insensitively.
+bool IsSoftwareGlRenderer(std::string_view renderer);
+
+// Formats the canonical diagnostic fallbackReason string when a software GL
+// renderer is detected.
+std::string FormatSoftwareGlFallbackReason(std::string_view renderer);
+
+// Evaluates Flutter's raster-thread EGL context probe result. Software GL
+// renderers, missing EGL contexts, and missing GL_RENDERER strings are always
+// routed to Tier 2 pixel_buffer rendering.
+GlContextProbeDecision EvaluateGlContextProbe(bool has_valid_egl_context,
+                                              std::string_view gl_renderer);
+
+// Checks well-known Mesa/OpenGL environment variables (LIBGL_ALWAYS_SOFTWARE,
+// GALLIUM_DRIVER, MESA_LOADER_DRIVER_OVERRIDE) to detect software GL before
+// creating a GL pipeline. Returns a diagnostic fallbackReason if software GL
+// is explicitly configured, or std::nullopt otherwise.
+std::optional<std::string> DetectSoftwareGlFromEnv(
+    const std::optional<std::string>& libgl_always_software,
+    const std::optional<std::string>& gallium_driver,
+    const std::optional<std::string>& mesa_loader_driver_override);
 
 // Returns true if a GStreamer element factory name or klass represents a
 // hardware-accelerated video decoder (e.g. va*, vaapi*, nv*, v4l2*, or klass
@@ -50,7 +82,7 @@ class FallbackPolicy {
   FallbackPolicy() = default;
 
   // Selects the initial renderer tier based on compile-time GL availability,
-  // environment override, and runtime EGL/GLX context probing.
+  // environment override, and runtime EGL context availability.
   RendererType Initialize(bool compile_time_gl_available,
                           RendererPreference preference,
                           bool runtime_gl_context_available,
@@ -62,6 +94,17 @@ class FallbackPolicy {
   // renderer_fallback_failed).
   std::optional<RendererFallbackTransition> OnGlRendererFailure(
       const std::string& reason);
+
+  // Applies a raster-thread GL context probe decision. If the probed context
+  // is unusable (e.g. software GL renderer or missing EGL context), degrades
+  // kGlTexture -> kPixelBuffer with decision.fallback_reason.
+  std::optional<RendererFallbackTransition> OnGlContextProbeResult(
+      const GlContextProbeDecision& decision);
+
+  // Rejects an unshared/invalid GL texture ID detected via glIsTexture() on
+  // Flutter's raster thread and transitions kGlTexture -> kPixelBuffer once.
+  std::optional<RendererFallbackTransition> OnUnsharedGlTextureRejected(
+      const std::string& detail = "");
 
   // Handles a preroll/decode failure when a hardware decoder was active.
   // Returns true at most once per player, signaling the caller to deprioritize

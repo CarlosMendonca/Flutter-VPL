@@ -45,6 +45,7 @@ add_library(video_player_linux_core STATIC
   "${VPL_SRC_DIR}/uri_validator.cc"
   "${VPL_SRC_DIR}/missing_plugin_parser.cc"
   "${VPL_SRC_DIR}/fallback_policy.cc"
+  "${VPL_SRC_DIR}/gl_resource_tracker.cc"
   "${VPL_SRC_DIR}/frame_buffer.cc"
   "${VPL_SRC_DIR}/event_queue.cc"
 )
@@ -75,6 +76,7 @@ add_executable(video_player_linux_unit_tests
   uri_validator_test.cc
   missing_plugin_parser_test.cc
   fallback_policy_test.cc
+  gl_resource_tracker_test.cc
   frame_buffer_test.cc
   event_queue_test.cc
   test_main.cc

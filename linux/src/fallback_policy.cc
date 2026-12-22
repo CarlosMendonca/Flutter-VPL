@@ -9,11 +9,17 @@
 namespace video_player_linux {
 namespace {
 
-std::string ToLowerAscii(std::string s) {
+std::string ToLowerAscii(std::string_view sv) {
+  std::string s(sv);
   std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
     return static_cast<char>(std::tolower(c));
   });
   return s;
+}
+
+bool IsTruthyEnvValue(std::string_view value) {
+  const std::string lower = ToLowerAscii(value);
+  return lower == "1" || lower == "true" || lower == "yes" || lower == "on";
 }
 
 bool StartsWith(const std::string& s, const std::string& prefix) {
@@ -50,6 +56,79 @@ RendererPreference ParseRendererPreference(
     return RendererPreference::kGl;
   }
   return RendererPreference::kAuto;
+}
+
+bool IsSoftwareGlRenderer(std::string_view renderer) {
+  if (renderer.empty()) {
+    return false;
+  }
+  const std::string lower = ToLowerAscii(renderer);
+  constexpr std::string_view kSoftwareRenderers[] = {
+      "llvmpipe",
+      "softpipe",
+      "swrast",
+      "lavapipe",
+      "swiftshader",
+  };
+  for (const std::string_view token : kSoftwareRenderers) {
+    if (lower.find(token) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string FormatSoftwareGlFallbackReason(std::string_view renderer) {
+  if (renderer.empty()) {
+    return "Software GL renderer detected; using pixel buffer renderer";
+  }
+  return "Software GL renderer detected (" + std::string(renderer) +
+         "); using pixel buffer renderer";
+}
+
+GlContextProbeDecision EvaluateGlContextProbe(bool has_valid_egl_context,
+                                              std::string_view gl_renderer) {
+  if (!has_valid_egl_context) {
+    return GlContextProbeDecision{
+        /*usable_for_gl_texture=*/false,
+        "No active Flutter EGL context available; using pixel buffer renderer",
+    };
+  }
+  if (gl_renderer.empty()) {
+    return GlContextProbeDecision{
+        /*usable_for_gl_texture=*/false,
+        "OpenGL renderer string unavailable; using pixel buffer renderer",
+    };
+  }
+  if (IsSoftwareGlRenderer(gl_renderer)) {
+    return GlContextProbeDecision{
+        /*usable_for_gl_texture=*/false,
+        FormatSoftwareGlFallbackReason(gl_renderer),
+    };
+  }
+  return GlContextProbeDecision{
+      /*usable_for_gl_texture=*/true,
+      "",
+  };
+}
+
+std::optional<std::string> DetectSoftwareGlFromEnv(
+    const std::optional<std::string>& libgl_always_software,
+    const std::optional<std::string>& gallium_driver,
+    const std::optional<std::string>& mesa_loader_driver_override) {
+  if (libgl_always_software.has_value() &&
+      IsTruthyEnvValue(*libgl_always_software)) {
+    return "Software GL renderer configured via LIBGL_ALWAYS_SOFTWARE; "
+           "using pixel buffer renderer";
+  }
+  if (gallium_driver.has_value() && IsSoftwareGlRenderer(*gallium_driver)) {
+    return FormatSoftwareGlFallbackReason(*gallium_driver);
+  }
+  if (mesa_loader_driver_override.has_value() &&
+      IsSoftwareGlRenderer(*mesa_loader_driver_override)) {
+    return FormatSoftwareGlFallbackReason(*mesa_loader_driver_override);
+  }
+  return std::nullopt;
 }
 
 bool IsHardwareDecoderFactory(const std::string& factory_name,
@@ -137,6 +216,24 @@ std::optional<RendererFallbackTransition> FallbackPolicy::OnGlRendererFailure(
       RendererType::kPixelBuffer,
       effective_reason,
   };
+}
+
+std::optional<RendererFallbackTransition>
+FallbackPolicy::OnGlContextProbeResult(const GlContextProbeDecision& decision) {
+  if (decision.usable_for_gl_texture) {
+    return std::nullopt;
+  }
+  return OnGlRendererFailure(decision.fallback_reason);
+}
+
+std::optional<RendererFallbackTransition>
+FallbackPolicy::OnUnsharedGlTextureRejected(const std::string& detail) {
+  const std::string reason =
+      detail.empty()
+          ? "Unshared OpenGL texture ID rejected in Flutter context; "
+            "using pixel buffer renderer"
+          : detail;
+  return OnGlRendererFailure(reason);
 }
 
 bool FallbackPolicy::ShouldRetryWithSoftwareDecode(
