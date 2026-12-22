@@ -1,0 +1,148 @@
+# Contributing to `video_player_linux`
+
+Thank you for your interest in contributing to `video_player_linux`! This guide covers our development workflow, testing standards, commit conventions, and pull request checklist.
+
+Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
+
+---
+
+## Prerequisites
+
+- **Flutter SDK**: `>= 3.38.0` (Dart `^3.10.0`)
+- **C++17 Toolchain**: `cmake`, `ninja`, `clang++` or `g++`, `pkg-config`
+- **GStreamer development headers**:
+  - Ubuntu/Debian:
+    ```bash
+    sudo apt-get install -y \
+      libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+      gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+      gstreamer1.0-gl gstreamer1.0-libav gstreamer1.0-tools \
+      libgtk-3-dev libgtest-dev libgmock-dev xvfb
+    ```
+  - Fedora / Arch Linux: see the [README](README.md#system-dependencies-build--runtime).
+- **`pana`** (for pub.dev score verification):
+  ```bash
+  dart pub global activate pana
+  ```
+
+---
+
+## Test-Driven Development (TDD) Workflow
+
+We follow a strict **Red -> Green -> Refactor** workflow for both Dart and C++ changes:
+
+1. **Red**: Write a focused unit test (or widget/integration test) demonstrating the bug or new behavior and verify that it fails for the expected reason.
+2. **Green**: Implement the minimal, clean fix or feature to make the test pass.
+3. **Refactor**: Clean up duplication, tighten types/bounds checks, and ensure all formatting, lints, sanitizers, and existing tests remain green.
+
+---
+
+## Commit Conventions & Semantic Versioning
+
+We follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/) and [Semantic Versioning (SemVer)](https://semver.org/):
+
+```text
+<type>(<scope>): <concise imperative summary>
+```
+
+Common types and scopes:
+- `feat(dart):`, `feat(native):`, `feat(protocol):` — new functionality (minor bump; patch/minor in `0.x`)
+- `fix(dart):`, `fix(native):`, `fix(example):` — bug fixes (patch bump)
+- `test(dart):`, `test(native):`, `test(example):` — tests and fixtures
+- `docs:`, `docs(packaging):` — documentation and README updates
+- `ci:`, `chore:` — workflows, Dependabot, build configuration
+- `refactor(native):`, `perf(native):` — internal refactors and optimizations
+
+Breaking changes must use `!` (e.g., `feat(protocol)!: ...`) and include a `BREAKING CHANGE:` footer. Every user-visible change must also update [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## Code Style & Licensing
+
+- **License headers**: Every new Dart and C/C++ source file must begin with the BSD 3-Clause header:
+  ```dart
+  // Copyright 2026 The Flutter Authors
+  // Use of this source code is governed by a BSD-style license that can be
+  // found in the LICENSE file.
+  ```
+- **Dart**: Follows [`analysis_options.yaml`](analysis_options.yaml) (`strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and Flutter team lints). All public symbols must have DartDoc comments.
+- **C++17**: Follows Google/Flutter C++ style. All native targets must compile cleanly under `-Wall -Wextra -Werror -Wformat=2 -Wformat-security`.
+
+---
+
+## Local Verification Commands
+
+Run all relevant checks before opening a pull request:
+
+### 1. Dart Formatting, Static Analysis & Unit Tests
+
+```bash
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+dart analyze --fatal-infos --fatal-warnings
+flutter test --coverage
+```
+
+### 2. Example App Checks
+
+```bash
+cd example
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+dart analyze --fatal-infos --fatal-warnings
+flutter test
+cd ..
+```
+
+### 3. pub.dev Score & Publishing Dry Run
+
+```bash
+pana --no-warning
+dart pub publish --dry-run
+```
+
+### 4. Native C++ Unit Tests with ASan & UBSan
+
+Build native tests in an out-of-tree directory (such as `/tmp/video_player_linux_native_build`) so build artifacts never pollute the repository working tree:
+
+```bash
+cmake -S linux/test -B /tmp/video_player_linux_native_build \
+  -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DVIDEO_PLAYER_LINUX_ENABLE_SANITIZERS=ON
+cmake --build /tmp/video_player_linux_native_build
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+ctest --test-dir /tmp/video_player_linux_native_build --output-on-failure
+```
+
+### 5. Linux Example Build & Headless Integration Tests
+
+```bash
+cd example
+flutter build linux --debug
+
+# Default (auto GL -> software fallback) under Xvfb
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  flutter test integration_test/video_player_test.dart -d linux
+
+# Forced software pixel-buffer fallback under Xvfb
+VIDEO_PLAYER_LINUX_RENDERER=software \
+  xvfb-run -a -s "-screen 0 1280x720x24" \
+  flutter test integration_test/video_player_test.dart -d linux
+cd ..
+```
+
+---
+
+## Pull Request Checklist
+
+- [ ] Tests were written first (TDD) and cover normal paths, edge cases, and error handling.
+- [ ] `dart format --output=none --set-exit-if-changed .` passes in both root and `example/`.
+- [ ] `dart analyze --fatal-infos --fatal-warnings` passes with zero issues in both root and `example/`.
+- [ ] `flutter test` passes in both root and `example/`.
+- [ ] Native C++ tests pass with `-DVIDEO_PLAYER_LINUX_ENABLE_SANITIZERS=ON` (ASan + UBSan) when modifying `linux/`.
+- [ ] `pana` and `dart pub publish --dry-run` report no new warnings or errors.
+- [ ] BSD 3-Clause copyright headers and DartDoc comments are present on all new public APIs.
+- [ ] Documentation (`README.md`, `doc/`, `CHANGELOG.md`) is updated if behavior, dependencies, or public APIs changed.
+- [ ] Commits follow Conventional Commits and are clean and atomic.
