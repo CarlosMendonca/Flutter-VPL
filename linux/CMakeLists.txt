@@ -50,6 +50,10 @@ if(VPL_MISSING_GST_MODULES)
     "    sudo dnf install gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good\n"
     "  Arch Linux:\n"
     "    sudo pacman -S gstreamer gst-plugins-base gst-plugins-good\n"
+    "  Gentoo:\n"
+    "    emerge --ask media-libs/gstreamer media-libs/gst-plugins-base media-libs/gst-plugins-good\n"
+    "  NixOS:\n"
+    "    nix develop (or add pkg-config, gst_all_1.gstreamer.dev, gst_all_1.gst-plugins-base.dev, and gst_all_1.gst-plugins-good to your Nix shell/flake)\n"
   )
 endif()
 
@@ -74,7 +78,9 @@ else()
   message(WARNING
     "video_player_linux: gstreamer-gl-1.0 or epoxy development headers not found; "
     "compiling with HAVE_GSTREAMER_GL=0 (FlPixelBufferTexture software fallback only). "
-    "For OpenGL texture acceleration install libgstreamer-plugins-base1.0-dev and libepoxy-dev.")
+    "For OpenGL texture acceleration install libgstreamer-plugins-base1.0-dev and libepoxy-dev "
+    "(Gentoo: emerge media-libs/gst-plugins-base with USE=\"opengl\" and media-libs/libepoxy; "
+    "NixOS: add gst_all_1.gst-plugins-base.dev and libepoxy.dev).")
 endif()
 
 set(VPL_SOURCES

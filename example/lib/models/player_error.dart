@@ -88,8 +88,9 @@ final class PlayerErrorInfo {
   /// Actionable Linux distribution package install hints for missing codecs.
   ///
   /// Handles both the native Linux plugin's distro-prefixed wire format
-  /// (`"apt: ..."`, `"dnf: ..."`, `"pacman: ..."`, `"flatpak: ..."`) and bare
-  /// package names (e.g., `"gstreamer1.0-libav"`).
+  /// (`"apt: ..."`, `"dnf: ..."`, `"pacman: ..."`, `"emerge: ..."`,
+  /// `"nix: ..."`, `"flatpak: ..."`) and bare package names
+  /// (e.g., `"gstreamer1.0-libav"`).
   List<DistroInstallHint> get distroInstallHints {
     final List<String> suggested = suggestedPackages;
     if (!isMissingCodec && suggested.isEmpty) {
@@ -159,6 +160,20 @@ final class PlayerErrorInfo {
             'sudo pacman -S gst-plugins-good gst-plugins-bad '
             'gst-plugins-ugly gst-libav',
       ),
+      const DistroInstallHint(
+        distro: 'Gentoo',
+        command:
+            'emerge --ask media-libs/gst-plugins-good '
+            'media-libs/gst-plugins-bad media-libs/gst-plugins-ugly '
+            'media-plugins/gst-plugins-libav',
+      ),
+      const DistroInstallHint(
+        distro: 'NixOS',
+        command:
+            'Add gst_all_1.gst-plugins-good gst_all_1.gst-plugins-bad '
+            'gst_all_1.gst-plugins-ugly gst_all_1.gst-libav to your Nix '
+            'shell/environment (with GST_PLUGIN_SYSTEM_PATH_1_0)',
+      ),
     ];
   }
 
@@ -178,6 +193,16 @@ final class PlayerErrorInfo {
       'pacman' => DistroInstallHint(
         distro: 'Arch Linux',
         command: 'sudo pacman -S $packages',
+      ),
+      'emerge' => DistroInstallHint(
+        distro: 'Gentoo',
+        command: 'emerge --ask $packages',
+      ),
+      'nix' => DistroInstallHint(
+        distro: 'NixOS',
+        command:
+            'Add $packages to your Nix shell/environment '
+            '(with GST_PLUGIN_SYSTEM_PATH_1_0)',
       ),
       'flatpak' => DistroInstallHint(
         distro: 'Flatpak',

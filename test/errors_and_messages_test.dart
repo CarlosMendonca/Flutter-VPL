@@ -51,45 +51,58 @@ void main() {
       expect(parsed.toString(), contains('MissingCodecException'));
     });
 
-    test(
-      'formats distro-prefixed suggestedPackages cleanly in installHint',
-      () {
-        final exception = PlatformException(
-          code: VideoPlayerLinuxErrorCode.missingCodec,
-          message: 'Missing H.264 decoder',
-          details: <String, Object?>{
-            'missingPlugins': <String>['H.264 decoder'],
-            'suggestedPackages': <String>[
-              'apt: gstreamer1.0-libav gstreamer1.0-plugins-ugly',
-              'dnf: gstreamer1-plugin-libav',
-              'pacman: gst-libav',
-              'flatpak: org.freedesktop.Platform.ffmpeg-full',
-            ],
-          },
-        );
+    test('formats distro-prefixed suggestedPackages cleanly in installHint', () {
+      final exception = PlatformException(
+        code: VideoPlayerLinuxErrorCode.missingCodec,
+        message: 'Missing H.264 decoder',
+        details: <String, Object?>{
+          'missingPlugins': <String>['H.264 decoder'],
+          'suggestedPackages': <String>[
+            'apt: gstreamer1.0-libav gstreamer1.0-plugins-ugly',
+            'dnf: gstreamer1-plugin-libav',
+            'pacman: gst-libav',
+            'emerge: media-plugins/gst-plugins-libav media-libs/gst-plugins-ugly',
+            'nix: gst_all_1.gst-libav gst_all_1.gst-plugins-ugly',
+            'flatpak: org.freedesktop.Platform.ffmpeg-full',
+          ],
+        },
+      );
 
-        final MissingCodecException? parsed = MissingCodecException.tryParse(
-          exception,
-        );
-        expect(parsed, isNotNull);
-        expect(
-          parsed!.installHint,
-          contains(
-            'sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-ugly',
-          ),
-        );
-        expect(
-          parsed.installHint,
-          contains('sudo dnf install gstreamer1-plugin-libav'),
-        );
-        expect(parsed.installHint, contains('sudo pacman -S gst-libav'));
-        expect(
-          parsed.installHint,
-          contains('flatpak install org.freedesktop.Platform.ffmpeg-full'),
-        );
-        expect(parsed.installHint, isNot(contains('sudo apt install apt:')));
-      },
-    );
+      final MissingCodecException? parsed = MissingCodecException.tryParse(
+        exception,
+      );
+      expect(parsed, isNotNull);
+      expect(
+        parsed!.installHint,
+        contains(
+          'sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-ugly',
+        ),
+      );
+      expect(
+        parsed.installHint,
+        contains('sudo dnf install gstreamer1-plugin-libav'),
+      );
+      expect(parsed.installHint, contains('sudo pacman -S gst-libav'));
+      expect(
+        parsed.installHint,
+        contains(
+          'emerge --ask media-plugins/gst-plugins-libav '
+          'media-libs/gst-plugins-ugly',
+        ),
+      );
+      expect(
+        parsed.installHint,
+        contains('gst_all_1.gst-libav gst_all_1.gst-plugins-ugly'),
+      );
+      expect(parsed.installHint, contains('GST_PLUGIN_SYSTEM_PATH_1_0'));
+      expect(
+        parsed.installHint,
+        contains('flatpak install org.freedesktop.Platform.ffmpeg-full'),
+      );
+      expect(parsed.installHint, isNot(contains('sudo apt install apt:')));
+      expect(parsed.installHint, isNot(contains('sudo apt install emerge:')));
+      expect(parsed.installHint, isNot(contains('sudo apt install nix:')));
+    });
 
     test('returns null for non-missing_codec errors', () {
       final other = PlatformException(

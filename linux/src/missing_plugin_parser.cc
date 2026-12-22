@@ -41,6 +41,21 @@ bool ContainsAny(const std::string& haystack,
 
 void AddDistroHintsForPlugin(const std::string& lowered_blob,
                              std::vector<std::string>* hints) {
+  // Hardware-accelerated VA-API decoders.
+  if (ContainsAny(lowered_blob,
+                  {"vaapi", "va-api", "gstvaapi", "vah264", "vah265", "vavp8",
+                   "vavp9", "vaav1"})) {
+    AppendUnique(hints, "apt: gstreamer1.0-vaapi gstreamer1.0-plugins-bad");
+    AppendUnique(hints, "dnf: gstreamer1-vaapi gstreamer1-plugins-bad-free");
+    AppendUnique(hints, "pacman: gstreamer-vaapi gst-plugins-bad");
+    AppendUnique(
+        hints,
+        "emerge: media-plugins/gst-plugins-vaapi media-libs/gst-plugins-bad");
+    AppendUnique(hints,
+                 "nix: gst_all_1.gst-vaapi gst_all_1.gst-plugins-bad");
+    return;
+  }
+
   // Proprietary / FFmpeg / MPEG / H.264 / H.265 / AAC / AC-3 codecs.
   if (ContainsAny(lowered_blob,
                   {"h.264", "h264", "x-h264", "h.265", "h265", "hevc",
@@ -54,6 +69,12 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
                  "gstreamer1-plugins-bad-free");
     AppendUnique(hints,
                  "pacman: gst-libav gst-plugins-ugly gst-plugins-bad");
+    AppendUnique(hints,
+                 "emerge: media-plugins/gst-plugins-libav "
+                 "media-libs/gst-plugins-ugly media-libs/gst-plugins-bad");
+    AppendUnique(hints,
+                 "nix: gst_all_1.gst-libav gst_all_1.gst-plugins-ugly "
+                 "gst_all_1.gst-plugins-bad");
     AppendUnique(hints, "flatpak: org.freedesktop.Platform.ffmpeg-full");
     return;
   }
@@ -64,6 +85,11 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
     AppendUnique(hints,
                  "dnf: gstreamer1-plugins-bad-free gstreamer1-plugin-libav");
     AppendUnique(hints, "pacman: gst-plugins-bad gst-libav");
+    AppendUnique(
+        hints,
+        "emerge: media-libs/gst-plugins-bad media-plugins/gst-plugins-libav");
+    AppendUnique(hints,
+                 "nix: gst_all_1.gst-plugins-bad gst_all_1.gst-libav");
     AppendUnique(hints, "flatpak: org.freedesktop.Platform.ffmpeg-full");
     return;
   }
@@ -78,6 +104,12 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
     AppendUnique(hints,
                  "dnf: gstreamer1-plugins-base gstreamer1-plugins-good");
     AppendUnique(hints, "pacman: gst-plugins-base gst-plugins-good");
+    AppendUnique(
+        hints,
+        "emerge: media-libs/gst-plugins-base media-libs/gst-plugins-good");
+    AppendUnique(
+        hints,
+        "nix: gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good");
     return;
   }
 
@@ -93,6 +125,14 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
   AppendUnique(hints,
                "pacman: gst-plugins-base gst-plugins-good gst-plugins-bad "
                "gst-plugins-ugly gst-libav");
+  AppendUnique(hints,
+               "emerge: media-libs/gst-plugins-base media-libs/gst-plugins-good "
+               "media-libs/gst-plugins-bad media-libs/gst-plugins-ugly "
+               "media-plugins/gst-plugins-libav");
+  AppendUnique(hints,
+               "nix: gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good "
+               "gst_all_1.gst-plugins-bad gst_all_1.gst-plugins-ugly "
+               "gst_all_1.gst-libav");
   AppendUnique(hints, "flatpak: org.freedesktop.Platform.ffmpeg-full");
 }
 

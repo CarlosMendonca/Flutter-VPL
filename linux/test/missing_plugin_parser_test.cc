@@ -36,13 +36,32 @@ TEST(MissingPluginParserTest, ParsesH264AndAacWithDistroAndFlatpakHints) {
   EXPECT_EQ(err.missing_plugins[0], "H.264 (Main Profile) decoder");
   EXPECT_EQ(err.missing_plugins[1], "MPEG-4 AAC decoder");
 
-  // Distro hints across apt, dnf, pacman, and Flatpak.
+  // Distro hints across apt, dnf, pacman, Gentoo emerge, NixOS nix, and
+  // Flatpak.
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "apt: "));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer1.0-libav"));
   EXPECT_TRUE(
       ContainsSubstring(err.suggested_packages, "gstreamer1.0-plugins-ugly"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "dnf: "));
   EXPECT_TRUE(
       ContainsSubstring(err.suggested_packages, "gstreamer1-plugin-libav"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "pacman: "));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gst-libav"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "emerge: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-plugins/gst-plugins-libav"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-libs/gst-plugins-ugly"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-libs/gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "nix: "));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-libav"));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-plugins-ugly"));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "flatpak: "));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "ffmpeg-full"));
 }
 
@@ -57,6 +76,12 @@ TEST(MissingPluginParserTest, ParsesVp9AndOpusHints) {
       ContainsSubstring(err.suggested_packages, "gstreamer1.0-plugins-good"));
   EXPECT_TRUE(
       ContainsSubstring(err.suggested_packages, "gstreamer1.0-plugins-base"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "emerge: media-libs/gst-plugins-base "
+                                "media-libs/gst-plugins-good"));
+  EXPECT_TRUE(ContainsSubstring(
+      err.suggested_packages,
+      "nix: gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good"));
 }
 
 TEST(MissingPluginParserTest, ParsesAv1Hints) {
@@ -68,6 +93,64 @@ TEST(MissingPluginParserTest, ParsesAv1Hints) {
   EXPECT_TRUE(
       ContainsSubstring(err.suggested_packages, "gstreamer1.0-plugins-bad"));
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "emerge: media-libs/gst-plugins-bad "
+                                "media-plugins/gst-plugins-libav"));
+  EXPECT_TRUE(ContainsSubstring(
+      err.suggested_packages,
+      "nix: gst_all_1.gst-plugins-bad gst_all_1.gst-libav"));
+}
+
+TEST(MissingPluginParserTest, ParsesVaapiHintsWithGentooAndNix) {
+  const auto err = BuildMissingCodecError({
+      {"VA-API H.264 decoder",
+       "gstreamer|1.0|app|VA-API decoder|element-vaapidecodebin"},
+  });
+
+  EXPECT_EQ(err.code, error_code::kMissingCodec);
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "apt: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer1.0-vaapi"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "dnf: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer1-vaapi"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "pacman: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "gstreamer-vaapi"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "emerge: media-plugins/gst-plugins-vaapi "
+                                "media-libs/gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(
+      err.suggested_packages,
+      "nix: gst_all_1.gst-vaapi gst_all_1.gst-plugins-bad"));
+}
+
+TEST(MissingPluginParserTest, ParsesGenericFallbackHintsWithGentooAndNix) {
+  const auto err = BuildMissingCodecError({
+      {"Unknown proprietary codec",
+       "gstreamer|1.0|app|Unknown|decoder-video/x-unknown-vendor"},
+  });
+
+  EXPECT_EQ(err.code, error_code::kMissingCodec);
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "apt: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "dnf: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "pacman: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "emerge: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-libs/gst-plugins-good"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-libs/gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-libs/gst-plugins-ugly"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "media-plugins/gst-plugins-libav"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "nix: "));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-plugins-good"));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-plugins-bad"));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-plugins-ugly"));
+  EXPECT_TRUE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-libav"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "flatpak: "));
 }
 
 TEST(MissingPluginParserTest, PromotesErrorWhenMissingPluginsRecorded) {
@@ -82,6 +165,8 @@ TEST(MissingPluginParserTest, PromotesErrorWhenMissingPluginsRecorded) {
   EXPECT_EQ(err.gstreamer_code, gst_error::kStreamCodecNotFound);
   EXPECT_FALSE(err.missing_plugins.empty());
   EXPECT_FALSE(err.suggested_packages.empty());
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "emerge: "));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages, "nix: "));
 }
 
 TEST(MissingPluginParserTest, MapsGStreamerErrorDomainsToProtocolCodes) {

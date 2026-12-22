@@ -66,8 +66,9 @@ final class MissingCodecException implements Exception {
 
   /// Returns a human-readable package installation hint derived from
   /// [suggestedPackages] (supporting both distro-prefixed entries such as
-  /// `'apt: ...'`, `'dnf: ...'`, `'pacman: ...'`, `'flatpak: ...'` and bare
-  /// package names), or a general GStreamer plugins guidance message if empty.
+  /// `'apt: ...'`, `'dnf: ...'`, `'pacman: ...'`, `'emerge: ...'`,
+  /// `'nix: ...'`, `'flatpak: ...'` and bare package names), or a general
+  /// GStreamer plugins guidance message if empty.
   String get installHint {
     if (suggestedPackages.isEmpty) {
       return 'Install GStreamer codec plugin packages (such as '
@@ -100,6 +101,13 @@ final class MissingCodecException implements Exception {
             formattedCommands.add('sudo dnf install $payload');
           case 'pacman':
             formattedCommands.add('sudo pacman -S $payload');
+          case 'emerge':
+            formattedCommands.add('emerge --ask $payload');
+          case 'nix':
+            formattedCommands.add(
+              'NixOS: add $payload to your Nix shell/environment and '
+              'expose plugins via GST_PLUGIN_SYSTEM_PATH_1_0',
+            );
           case 'flatpak':
             formattedCommands.add('flatpak install $payload');
           default:

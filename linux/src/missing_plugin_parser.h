@@ -84,7 +84,8 @@ struct ClassifiedError {
 
 // Parses one or more missing-plugin records into a `missing_codec`
 // ClassifiedError with deduplicated plugin names and actionable distro
-// installation hints (Debian/Ubuntu apt, Fedora dnf, Arch pacman, Flatpak).
+// installation hints (Debian/Ubuntu apt, Fedora dnf, Arch pacman, Gentoo
+// emerge, NixOS nix, and Flatpak).
 ClassifiedError BuildMissingCodecError(
     const std::vector<MissingPluginInfo>& missing_plugins,
     const std::string& gstreamer_domain = "",

@@ -261,6 +261,17 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text('Gentoo'), findsOneWidget);
+      expect(
+        find.text(
+          'emerge --ask media-libs/gst-plugins-good media-libs/gst-plugins-bad '
+          'media-libs/gst-plugins-ugly media-plugins/gst-plugins-libav',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('NixOS'), findsOneWidget);
+      expect(find.textContaining('gst_all_1.gst-plugins-good'), findsOneWidget);
+      expect(find.textContaining('GST_PLUGIN_SYSTEM_PATH_1_0'), findsOneWidget);
 
       await unmountApp(tester);
     },
@@ -275,6 +286,12 @@ void main() {
       const String dnfSuggestion =
           'dnf: gstreamer1-plugin-libav gstreamer1-plugins-ugly-free '
           'gstreamer1-plugins-bad-free';
+      const String emergeSuggestion =
+          'emerge: media-plugins/gst-plugins-libav '
+          'media-libs/gst-plugins-ugly media-libs/gst-plugins-bad';
+      const String nixSuggestion =
+          'nix: gst_all_1.gst-libav gst_all_1.gst-plugins-ugly '
+          'gst_all_1.gst-plugins-bad';
       fakePlatform.errorOnNextEventStream = PlatformException(
         code: VideoPlayerLinuxErrorCode.missingCodec,
         message: 'Missing required GStreamer plugin(s): H.264 decoder.',
@@ -286,6 +303,8 @@ void main() {
             aptSuggestion,
             dnfSuggestion,
             'pacman: gst-libav gst-plugins-ugly gst-plugins-bad',
+            emergeSuggestion,
+            nixSuggestion,
             'flatpak: org.freedesktop.Platform.ffmpeg-full',
           ],
           'rendererType': 'gl_texture',
@@ -314,12 +333,31 @@ void main() {
         find.text('sudo pacman -S gst-libav gst-plugins-ugly gst-plugins-bad'),
         findsOneWidget,
       );
+      expect(find.text('Gentoo'), findsOneWidget);
+      expect(
+        find.text(
+          'emerge --ask media-plugins/gst-plugins-libav '
+          'media-libs/gst-plugins-ugly media-libs/gst-plugins-bad',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('NixOS'), findsOneWidget);
+      expect(
+        find.text(
+          'Add gst_all_1.gst-libav gst_all_1.gst-plugins-ugly '
+          'gst_all_1.gst-plugins-bad to your Nix shell/environment '
+          '(with GST_PLUGIN_SYSTEM_PATH_1_0)',
+        ),
+        findsOneWidget,
+      );
       expect(
         find.text('flatpak install org.freedesktop.Platform.ffmpeg-full'),
         findsOneWidget,
       );
       // Ensure distro prefixes are not mangled into `sudo apt install apt: ...`.
       expect(find.textContaining('sudo apt install apt:'), findsNothing);
+      expect(find.textContaining('sudo apt install emerge:'), findsNothing);
+      expect(find.textContaining('sudo apt install nix:'), findsNothing);
 
       await unmountApp(tester);
     },
