@@ -189,3 +189,39 @@ cd ..
 - [ ] `Copyright 2026 Carlos Mendonça` / `SPDX-License-Identifier: BSD-3-Clause` headers and DartDoc comments are present on all new source files and public APIs.
 - [ ] Documentation (`README.md`, `doc/`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`) is updated if behavior, dependencies, or public APIs changed.
 - [ ] Commits follow Conventional Commits and are clean and atomic.
+
+---
+
+## Releasing & Automated Publishing (pub.dev OIDC)
+
+Releases are published automatically to pub.dev via [`.github/workflows/publish.yml`](.github/workflows/publish.yml) using GitHub Actions OpenID Connect (OIDC) — no long-lived pub.dev credentials are stored in GitHub Secrets.
+
+### One-Time Setup (After Publishing `0.1.0` Manually)
+
+The initial `0.1.0` release must be published once manually (`dart pub publish`) to create the package on pub.dev. Afterward, configure OIDC automated publishing once:
+
+1. **Create the `pub-dev` GitHub Environment**:
+   - In GitHub repository **Settings -> Environments**, create an environment named `pub-dev`.
+   - Enable **Required reviewers** and add the maintainer(s) for 1-click manual approval before any release publishes.
+2. **Enable Automated Publishing on pub.dev**:
+   - Open `https://pub.dev/packages/video_player_linux/admin`.
+   - Enable **Automated publishing from GitHub Actions** with:
+     - **Repository**: `CarlosMendonca/Flutter-VPL`
+     - **Tag pattern**: `v{{version}}`
+     - **Require GitHub Actions environment**: `pub-dev`
+
+### Release Steps (`0.1.1+`)
+
+1. Bump `version:` in [`pubspec.yaml`](pubspec.yaml) and add a matching `## X.Y.Z` section to [`CHANGELOG.md`](CHANGELOG.md).
+2. Run local release checks (`dart run tool/verify_hygiene.dart --check-git`, Dart/native tests, `pana --no-warning`, and `dart pub publish --dry-run`).
+3. Commit the release prep on `main` and push:
+   ```bash
+   git commit -m "chore(release): prepare vX.Y.Z"
+   git push origin main
+   ```
+4. Tag the release commit and push the tag:
+   ```bash
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+5. Watch the **Publish to pub.dev** workflow in GitHub Actions: once the `verify` job passes (tag/`pubspec.yaml`/`CHANGELOG.md` verification, Dart format/analyze/hygiene/tests, `dart pub publish --dry-run`, and C++17 ASan+UBSan native unit tests), approve the pending `pub-dev` environment deployment to publish via OIDC.
