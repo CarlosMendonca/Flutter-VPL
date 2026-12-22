@@ -184,7 +184,7 @@ jobs:
         working-directory: example
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24" \
-            flutter test integration_test/video_player_test.dart -d linux
+            flutter test -r expanded integration_test/video_player_test.dart -d linux
 
       - name: Run headless integration tests (forced software renderer)
         working-directory: example
@@ -192,4 +192,4 @@ jobs:
           VIDEO_PLAYER_LINUX_RENDERER: software
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24" \
-            flutter test integration_test/video_player_test.dart -d linux
+            flutter test -r expanded integration_test/video_player_test.dart -d linux

@@ -3,8 +3,10 @@
 
 #include "fallback_policy.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "test_harness.h"
 
@@ -256,6 +258,25 @@ TEST(FallbackPolicyTest, RejectsUnsharedGlTextureAndFallsBackOnce) {
 
   // Repeated rejection after fallback returns nullopt (no duplicate events).
   EXPECT_FALSE(policy.OnUnsharedGlTextureRejected().has_value());
+}
+
+TEST(FallbackPolicyTest, SafeAudioSinkCandidatesPreferStandardPureCSinks) {
+  const auto& candidates = SafeLinuxAudioSinkCandidates();
+  ASSERT_FALSE(candidates.empty());
+  EXPECT_EQ(candidates.front(), "pulsesink");
+
+  auto contains = [&](std::string_view name) {
+    return std::find(candidates.begin(), candidates.end(), name) !=
+           candidates.end();
+  };
+  EXPECT_TRUE(contains("pulsesink"));
+  EXPECT_TRUE(contains("pipewiresink"));
+  EXPECT_TRUE(contains("alsasink"));
+  // openalsink must never be probed because libopenal.so.1 C++ exceptions
+  // conflict with libflutter_linux_gtk.so's exported unwinder on headless
+  // Linux systems.
+  EXPECT_FALSE(contains("openalsink"));
+  EXPECT_FALSE(contains("autoaudiosink"));
 }
 
 }  // namespace

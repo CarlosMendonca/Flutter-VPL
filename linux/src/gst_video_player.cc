@@ -108,7 +108,9 @@ bool IsAudioSinkElement(GstObject* src) {
          lower_name.find("audiosink") != std::string::npos ||
          lower_name.find("pulsesink") != std::string::npos ||
          lower_name.find("pipewiresink") != std::string::npos ||
-         lower_name.find("alsasink") != std::string::npos;
+         lower_name.find("alsasink") != std::string::npos ||
+         lower_name.find("osssink") != std::string::npos ||
+         lower_name.find("oss4sink") != std::string::npos;
 }
 
 bool IsGlElement(GstObject* src) {
@@ -517,12 +519,8 @@ bool GstVideoPlayer::BuildAndStartPipeline(std::string* out_error_code,
   g_object_set(pipeline_, "uri", options_.uri.c_str(), "video-sink", video_sink,
                nullptr);
 
-  if (fallback_policy_.audio_muted_to_fakesink()) {
-    GstElement* fake_audio = gst_element_factory_make("fakesink", nullptr);
-    if (fake_audio != nullptr) {
-      g_object_set(fake_audio, "sync", TRUE, nullptr);
-      g_object_set(pipeline_, "audio-sink", fake_audio, nullptr);
-    }
+  if (GstElement* audio_sink = BuildAudioSink(); audio_sink != nullptr) {
+    g_object_set(pipeline_, "audio-sink", audio_sink, nullptr);
   }
 
   double initial_volume = 1.0;
@@ -601,6 +599,40 @@ void GstVideoPlayer::TeardownPipeline() {
     gst_object_unref(pipeline_);
     pipeline_ = nullptr;
   }
+}
+
+GstElement* GstVideoPlayer::BuildAudioSink() {
+  if (!fallback_policy_.audio_muted_to_fakesink()) {
+    // Probe pure-C Linux audio sinks directly rather than letting playbin3's
+    // autoaudiosink fall through to `openalsink` (libopenal.so.1), whose C++
+    // exceptions on headless systems abort via libflutter_linux_gtk.so's
+    // exported unwinder.
+    for (const std::string_view candidate : SafeLinuxAudioSinkCandidates()) {
+      const std::string factory_name(candidate);
+      GstElement* sink =
+          gst_element_factory_make(factory_name.c_str(), nullptr);
+      if (sink == nullptr) {
+        continue;
+      }
+      const GstStateChangeReturn ret =
+          gst_element_set_state(sink, GST_STATE_READY);
+      gst_element_set_state(sink, GST_STATE_NULL);
+      if (ret != GST_STATE_CHANGE_FAILURE) {
+        return sink;
+      }
+      gst_object_ref_sink(sink);
+      gst_object_unref(sink);
+    }
+    fallback_policy_.OnAudioSinkFailure(
+        "No usable Linux audio sink available; continuing with silent "
+        "fakesink");
+  }
+
+  GstElement* fake_audio = gst_element_factory_make("fakesink", nullptr);
+  if (fake_audio != nullptr) {
+    g_object_set(fake_audio, "sync", TRUE, nullptr);
+  }
+  return fake_audio;
 }
 
 GstElement* GstVideoPlayer::BuildVideoSink(bool use_gl_sink) {

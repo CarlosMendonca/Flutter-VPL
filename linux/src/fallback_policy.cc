@@ -170,6 +170,17 @@ bool IsHardwareDecoderFactory(const std::string& factory_name,
   return false;
 }
 
+const std::vector<std::string_view>& SafeLinuxAudioSinkCandidates() {
+  static const std::vector<std::string_view> kCandidates = {
+      "pulsesink",
+      "pipewiresink",
+      "alsasink",
+      "osssink",
+      "oss4sink",
+  };
+  return kCandidates;
+}
+
 RendererType FallbackPolicy::Initialize(
     bool compile_time_gl_available,
     RendererPreference preference,

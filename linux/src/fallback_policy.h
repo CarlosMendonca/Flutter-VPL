@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace video_player_linux {
 
@@ -75,6 +76,16 @@ std::optional<std::string> DetectSoftwareGlFromEnv(
 // containing "Hardware").
 bool IsHardwareDecoderFactory(const std::string& factory_name,
                               const std::string& klass = "");
+
+// Returns the ordered list of pure-C Linux GStreamer audio sink element
+// factory names safe to probe inside a Flutter Linux process.
+//
+// Deliberately excludes `openalsink` (from gstreamer1.0-plugins-bad), which
+// links `libopenal.so.1` (C++): on headless systems with no audio daemon,
+// `alcOpenDevice()` throws an internal C++ exception whose unwind is
+// intercepted by `libflutter_linux_gtk.so`'s exported `_Unwind_RaiseException`,
+// terminating the process with SIGABRT.
+const std::vector<std::string_view>& SafeLinuxAudioSinkCandidates();
 
 // Stateful tiered degradation controller for a single video player instance.
 class FallbackPolicy {

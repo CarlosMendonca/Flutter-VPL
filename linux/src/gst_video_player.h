@@ -130,6 +130,7 @@ class GstVideoPlayer {
   bool BuildAndStartPipeline(std::string* out_error_code,
                              std::string* out_error_message);
   void TeardownPipeline();
+  GstElement* BuildAudioSink();
   GstElement* BuildVideoSink(bool use_gl_sink);
   void AttachSourceAndDecoderSignals();
   bool RebuildPipelineForFallback(std::string* out_error_message);
