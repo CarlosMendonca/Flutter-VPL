@@ -5,14 +5,25 @@
 /// Linux federated implementation of the `video_player` plugin backed by
 /// GStreamer.
 ///
-/// The `VideoPlayerLinux` platform implementation is added in Phase 2; this
-/// entry point currently exposes the Linux diagnostic, renderer, and structured
-/// error types defined by the Dart <-> Native protocol contract.
+/// Automatically registered with `VideoPlayerPlatform.instance` via
+/// `VideoPlayerLinux.registerWith`. Also exposes Linux-specific diagnostics
+/// (`VideoPlayerLinuxDiagnostics`, `VideoPlayerLinuxRendererType`,
+/// `LinuxRendererFallbackEvent`) and structured error helpers
+/// (`MissingCodecException`, `VideoPlayerLinuxErrorCode`,
+/// `VideoPlayerLinuxErrorDetails`).
 library;
 
+export 'src/errors.dart'
+    show
+        MissingCodecException,
+        isMissingCodecError,
+        isRendererFallbackFailedError,
+        tryParseLinuxErrorDetails;
 export 'src/messages.dart'
     show
+        LinuxRendererFallbackEvent,
         VideoPlayerLinuxDiagnostics,
         VideoPlayerLinuxErrorCode,
         VideoPlayerLinuxErrorDetails,
         VideoPlayerLinuxRendererType;
+export 'src/video_player_linux.dart' show VideoPlayerLinux;
