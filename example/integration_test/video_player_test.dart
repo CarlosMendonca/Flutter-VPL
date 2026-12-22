@@ -11,13 +11,19 @@ import 'package:video_player_linux_example/models/video_source.dart';
 import 'package:video_player_linux_example/widgets/playback_controls.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final IntegrationTestWidgetsFlutterBinding binding =
+      IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   group('video_player_linux integration tests', () {
     testWidgets(
       'bundled asset initializes, plays, seeks, adjusts volume/speed, pauses, '
       'and disposes cleanly',
       (WidgetTester tester) async {
+        // Pump an initial frame so GTK's first-frame callback maps the window
+        // before GStreamer preroll begins under headless xvfb-run.
+        await tester.pumpWidget(const SizedBox.shrink());
+
         final controller = VideoPlayerController.asset(kBundledAssetPath);
         addTearDown(() async {
           if (controller.value.isInitialized) {
