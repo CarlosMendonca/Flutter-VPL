@@ -13,7 +13,7 @@ flowchart TD
   ValidatorDart --> MC["MethodChannel: plugins.flutter.io/video_player_linux"]
   ValidatorDart --> EC["EventChannel: plugins.flutter.io/video_player_linux/videoEvents<id>"]
 
-  MC --> Plugin["VideoPlayerLinuxPlugin (linux/video_player_linux_plugin.cc)"]
+  MC --> Plugin["VideoPlayerLinuxPlugin (linux/src/video_player_linux_plugin.cc)"]
   EC --> EQ["EventQueue (FIFO buffer until listen_cb)"]
   Plugin --> NativeVal["UriValidator (scheme allowlist, asset canonicalization, CRLF guard)"]
   Plugin --> Player["GstVideoPlayer (playbin3 -> playbin fallback)"]
@@ -50,12 +50,12 @@ The native layer is split into **pure-C++ testable core modules** under `linux/s
 | `linux/src/uri_validator.{h,cc}` | C++17 stdlib | URI scheme allowlist (`http`, `https`, `file`, `rtsp`, `rtmp`), asset path canonicalization inside `data/flutter_assets`, HTTP header CRLF sanitization, numeric bounds checks. |
 | `linux/src/missing_plugin_parser.{h,cc}` | C++17 stdlib | Parses GStreamer `missing-plugin` descriptions into structured `missingPlugins` + Linux distro install hints (`apt`, `dnf`, `pacman`, Flatpak) and maps `GError` domains/codes to protocol error codes. |
 | `linux/src/fallback_policy.{h,cc}` | C++17 stdlib | Tiered renderer selection (`VIDEO_PLAYER_LINUX_RENDERER=auto\|gl\|software`), GL -> pixel buffer downgrade state, single-retry HW -> SW decoder fallback, audio sink -> `fakesink` fallback. |
-| `linux/src/frame_buffer.{h,cc}` | C++17 stdlib | Thread-safe double-buffered RGBA pixel buffer with overflow-checked `width * height * 4` bounds for `FlPixelBufferTexture::copy_pixels`. |
+| `linux/src/frame_buffer.{h,cc}` | C++17 stdlib | Thread-safe triple-buffered RGBA pixel buffer with overflow-checked `width * height * 4` bounds for `FlPixelBufferTexture::copy_pixels`. |
 | `linux/src/event_queue.{h,cc}` | C++17 stdlib | Thread-safe FIFO event/error queue buffering native events emitted prior to Dart `EventChannel` subscription and flushing them in order on `listen_cb`. |
-| `gl_texture.{h,cc}` | Flutter Linux + `gstreamer-gl-1.0` | `FlTextureGL` subclass and isolated Wayland/EGL & X11/GLX `GstGLContext` sharing helper. Compiled only when `HAVE_GSTREAMER_GL=1`. |
-| `pixel_buffer_texture.{h,cc}` | Flutter Linux | `FlPixelBufferTexture` subclass reading double-buffered RGBA frames from `FrameBuffer`. |
-| `gst_video_player.{h,cc}` | GStreamer + GLib | Manages `playbin3` (with `playbin` fallback), `souphttpsrc` headers, looping, playback speed, volume, seeking, buffering ranges, track inspection/selection, `missing-plugin` bus interception, and diagnostics snapshots. |
-| `video_player_linux_plugin.cc` | Flutter Linux | `FlPluginRegistrar` entry point, `FlMethodChannel` dispatch, per-player `FlEventChannel` lifecycle, hot-restart cleanup on `init`. |
+| `linux/src/gl_texture.{h,cc}` | Flutter Linux + `gstreamer-gl-1.0` | `FlTextureGL` subclass and isolated Wayland/EGL & X11/GLX `GstGLContext` sharing helper. Compiled only when `HAVE_GSTREAMER_GL=1`. |
+| `linux/src/pixel_buffer_texture.{h,cc}` | Flutter Linux | `FlPixelBufferTexture` subclass reading triple-buffered RGBA frames from `FrameBuffer`. |
+| `linux/src/gst_video_player.{h,cc}` | GStreamer + GLib | Manages `playbin3` (with `playbin` fallback), `souphttpsrc` headers, looping, playback speed, volume, seeking, buffering ranges, track inspection/selection, `missing-plugin` bus interception, and diagnostics snapshots. |
+| `linux/src/video_player_linux_plugin.cc` | Flutter Linux | `FlPluginRegistrar` entry point, `FlMethodChannel` dispatch, per-player `FlEventChannel` lifecycle, hot-restart cleanup on `init`. |
 
 ---
 
@@ -74,7 +74,7 @@ flowchart TD
   Tier1 --> Preroll{"Pipeline Preroll"}
   Tier2 --> Preroll
   Preroll -->|"Missing plugin msg"| ErrCodec["Emit PlatformException: missing_codec"]
-  Preroll -->|"HW decode failure (first attempt)"| RetrySW["Deprioritize va*/vaapi*/nv*/v4l2* ranks -> 1x Retry"]
+  Preroll -->|"HW decode failure (first attempt)"| RetrySW["Skip HW decoders (va*/vaapi*/nv*/v4l2*) via per-player autoplug-select -> 1x Retry"]
   RetrySW --> Preroll
   Preroll -->|"Audio sink unavailable"| FakeAudio["Route audio-sink -> fakesink"] --> Ready["Emit initialized event"]
   Preroll -->|"Success"| Ready

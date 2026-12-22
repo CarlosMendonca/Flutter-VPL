@@ -103,7 +103,7 @@ Recommends:
   gstreamer1.0-vaapi
 ```
 
-*Why explicit `Depends`?* Even if `dpkg-shlibdeps` discovers `libgstreamer1.0-0` and `libgstreamer-plugins-base1.0-0` from ELF linkage, GStreamer loads demuxers, decoders, and `glsinkbin` dynamically via `dlopen`. Declaring `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, and `gstreamer1.0-gl` guarantees they are installed on KDE Plasma 6 and minimal Debian/Ubuntu systems.
+*Why explicit `Depends`?* Even if `dpkg-shlibdeps` discovers `libgstreamer1.0-0` and `libgstreamer-plugins-base1.0-0` from ELF linkage, GStreamer loads demuxers, decoders, and GL elements (`glupload`, `glcolorconvert`) dynamically via `dlopen`. Declaring `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, and `gstreamer1.0-gl` guarantees they are installed on KDE Plasma 6 and minimal Debian/Ubuntu systems.
 
 ---
 

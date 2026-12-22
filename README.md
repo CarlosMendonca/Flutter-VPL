@@ -247,7 +247,8 @@ vainfo
 
 # Inspect installed GStreamer plugins and verify specific decoders/elements
 gst-inspect-1.0 playbin3
-gst-inspect-1.0 glsinkbin
+gst-inspect-1.0 glupload
+gst-inspect-1.0 glcolorconvert
 gst-inspect-1.0 avdec_h264
 ```
 
@@ -307,8 +308,8 @@ By combining `video_player` with `video_player_linux` (and `video_player_win` if
        v                         |            v                               |
 +------+----------------------+  |   +--------+----------------------------+  |
 | Tier 1: FlTextureGL         |  |   | HW Decode Preroll Failure?          |  |
-| Zero-copy GstGLContext      |  |   | -> 1x auto retry deprioritizing     |  |
-| (Wayland/EGL or X11/GLX)    |  |   |    va*/vaapi*/nv*/v4l2* decoders    |  |
+| Zero-copy GstGLContext      |  |   | -> 1x auto retry skipping HW decode |  |
+| (Wayland/EGL or X11/GLX)    |  |   |    (autoplug-select: va*/nv*/v4l2*) |  |
 +------+----------------------+  |   +--------+----------------------------+  |
        | GL unavailable / fails  |            |                               |
        | or RENDERER=software    |   +--------+----------------------------+  |
@@ -316,7 +317,7 @@ By combining `video_player` with `video_player_linux` (and `video_player_win` if
        v                         |   | -> Silent playback via fakesink     |  |
 +------+----------------------+  |   +--------+----------------------------+  |
 | Tier 2: FlPixelBufferTexture|  |            |                               |
-| Bounded double-buffered     |  |   +--------+----------------------------+  |
+| Bounded triple-buffered     |  |   +--------+----------------------------+  |
 | RGBA FrameBuffer (appsink)  |  |   | Missing Demuxer / Decoder Plugin?   |  |
 +-----------------------------+  |   | -> Structured missing_codec error   |  |
                                  |   |    (missingPlugins + pkg hints)     |  |
@@ -328,7 +329,7 @@ By combining `video_player` with `video_player_linux` (and `video_player_win` if
 - **Tier 2 (`pixel_buffer`)**: If GL context sharing fails at runtime, if `VIDEO_PLAYER_LINUX_RENDERER=software` is set, or if `gstreamer-gl-1.0` was unavailable at compile time (`HAVE_GSTREAMER_GL=0`), the plugin transparently falls back to `FlPixelBufferTexture` fed by an RGBA `appsink` and emits a non-fatal `rendererFallback` diagnostic event.
 
 ### 2. Hardware-Decoder Preroll Retry -> Software Decoding Fallback
-Broken or outdated VA-API, NVDEC, or V4L2 drivers can fail during pipeline preroll. When a hardware decoder triggers a preroll decode error, `FallbackPolicy` performs a single automatic retry with hardware decoder ranks deprioritized (`va*`, `vaapi*`, `nv*`, `v4l2*`) so playback recovers cleanly using software decoding.
+Broken or outdated VA-API, NVDEC, or V4L2 drivers can fail during pipeline preroll. When a hardware decoder triggers a preroll decode error, `FallbackPolicy` performs a single automatic retry that skips hardware decoders (`va*`, `vaapi*`, `nv*`, `v4l2*`, and `Hardware`-klass factories) per player via GStreamer's `autoplug-select` signal so playback recovers cleanly using software decoding without mutating global plugin ranks.
 
 ### 3. Audio-less / Headless `fakesink` Fallback
 On headless servers, CI runners (`xvfb-run`), Docker containers, or systems without an active PipeWire/PulseAudio/ALSA audio daemon, video playback should not fail just because an audio device cannot be opened. When audio sink initialization fails, the player automatically routes audio to `fakesink` so video continues smoothly.
