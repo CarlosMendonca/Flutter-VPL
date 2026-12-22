@@ -1338,7 +1338,9 @@ gboolean GstVideoPlayer::HandleBusMessage(GstMessage* message) {
       HandleTagMessage(message);
       break;
     case GST_MESSAGE_ASYNC_DONE:
-      HandleAsyncDone();
+      if (GST_MESSAGE_SRC(message) == GST_OBJECT(pipeline_)) {
+        HandleAsyncDone();
+      }
       break;
     case GST_MESSAGE_BUFFERING:
       HandleBufferingMessage(message);
@@ -1394,8 +1396,10 @@ void GstVideoPlayer::HandleAsyncDone() {
 
   gint64 duration_ns = 0;
   int64_t duration_ms = 0;
-  if (gst_element_query_duration(pipeline_, GST_FORMAT_TIME, &duration_ns) &&
-      duration_ns > 0) {
+  const bool has_finite_duration =
+      gst_element_query_duration(pipeline_, GST_FORMAT_TIME, &duration_ns) &&
+      duration_ns > 0 && duration_ns != static_cast<gint64>(GST_CLOCK_TIME_NONE);
+  if (has_finite_duration) {
     duration_ms = duration_ns / GST_MSECOND;
   }
 
@@ -1418,7 +1422,11 @@ void GstVideoPlayer::HandleAsyncDone() {
 
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    if (live_from_query) {
+    // Some GStreamer 1.28+ playbin3/PipeWire sinks report live=TRUE on
+    // latency queries even for finite on-demand/file sources. Only treat the
+    // latency query as live when no finite duration was reported (while still
+    // preserving is_live_ set from GST_STATE_CHANGE_NO_PREROLL).
+    if (!has_finite_duration && live_from_query) {
       is_live_ = true;
     }
     if (!initialized_) {
