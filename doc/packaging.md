@@ -387,7 +387,7 @@ Distributing a GStreamer-backed Flutter application as a portable AppImage requi
 ### Caveats
 
 - **Binary size bloat**: Bundling GStreamer, plugin sets, and FFmpeg (`gst-libav`) adds tens of megabytes to every AppImage, eroding the lightweight system-GStreamer rationale of `video_player_linux`.
-- **Licensing & patent bundling burden**: Redistributing `gst-plugins-ugly`, `gst-libav`, and FFmpeg shifts LGPL/GPL source-offer compliance and patent-encumbered codec redistribution responsibility onto each app publisher.
+- **Licensing & patent bundling burden**: Redistributing `gst-plugins-ugly`, `gst-libav`, and FFmpeg shifts LGPL/GPL source-offer compliance and patent-encumbered codec redistribution responsibility onto each app publisher (see [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)).
 - **Maintenance fragility**: Cross-distro `glibc` symbol versions, Mesa/VA-API driver boundaries, and plugin-scanner/registry edge cases break easily across older and newer Linux distributions.
 
 ### Recommendations

@@ -48,7 +48,7 @@ The native layer is split into **pure-C++ testable core modules** under `linux/s
 | Module | Dependencies | Responsibility |
 | --- | --- | --- |
 | `linux/src/uri_validator.{h,cc}` | C++17 stdlib | URI scheme allowlist (`http`, `https`, `file`, `rtsp`, `rtmp`), asset path canonicalization inside `data/flutter_assets`, HTTP header CRLF sanitization, numeric bounds checks. |
-| `linux/src/missing_plugin_parser.{h,cc}` | C++17 stdlib | Parses GStreamer `missing-plugin` descriptions into structured `missingPlugins` + Linux distro install hints (`apt`, `dnf`, `pacman`, Flatpak) and maps `GError` domains/codes to protocol error codes. |
+| `linux/src/missing_plugin_parser.{h,cc}` | C++17 stdlib | Parses GStreamer `missing-plugin` descriptions into structured `missingPlugins` + Linux distro install hints (`apt`, `dnf`, `pacman`, `emerge`, `nix`, Flatpak) and maps `GError` domains/codes to protocol error codes. |
 | `linux/src/fallback_policy.{h,cc}` | C++17 stdlib | Tiered renderer selection (`VIDEO_PLAYER_LINUX_RENDERER=auto\|gl\|software`), GL -> pixel buffer downgrade state, single-retry HW -> SW decoder fallback, audio sink -> `fakesink` fallback. |
 | `linux/src/frame_buffer.{h,cc}` | C++17 stdlib | Thread-safe triple-buffered RGBA pixel buffer with overflow-checked `width * height * 4` bounds for `FlPixelBufferTexture::copy_pixels`. |
 | `linux/src/event_queue.{h,cc}` | C++17 stdlib | Thread-safe FIFO event/error queue buffering native events emitted prior to Dart `EventChannel` subscription and flushing them in order on `listen_cb`. |

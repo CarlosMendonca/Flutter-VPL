@@ -1,3 +1,6 @@
+# Copyright 2026 Carlos Mendonça
+# SPDX-License-Identifier: BSD-3-Clause
+
 version: 2
 updates:
   - package-ecosystem: pub

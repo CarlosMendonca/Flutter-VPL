@@ -1,3 +1,6 @@
+# Copyright 2026 Carlos Mendonça
+# SPDX-License-Identifier: BSD-3-Clause
+
 name: Feature Request
 description: Suggest a capability or improvement for video_player_linux
 title: "[Feature]: "

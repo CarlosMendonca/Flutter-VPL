@@ -1,12 +1,16 @@
 # video_player_linux
 
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![CI](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/ci.yml/badge.svg)](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/codeql.yml/badge.svg)](https://github.com/CarlosMendonca/video_player_linux/actions/workflows/codeql.yml)
 [![pub package](https://img.shields.io/pub/v/video_player_linux.svg)](https://pub.dev/packages/video_player_linux)
 [![pub points](https://img.shields.io/pub/points/video_player_linux)](https://pub.dev/packages/video_player_linux/score)
-[![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+[![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CarlosMendonca/video_player_linux/blob/main/LICENSE)
 [![platform](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)](https://docs.flutter.dev/platform-integration/linux/building)
 
 A lightweight, zero-config Linux implementation of [`package:video_player`](https://pub.dev/packages/video_player) backed by the system **GStreamer** multimedia stack, featuring zero-copy OpenGL textures (`FlTextureGL`) with automatic software pixel-buffer fallback (`FlPixelBufferTexture`).
+
+> [!NOTE]
+> **Experimental Project:** This is a personal, experimental open-source project built and maintained on a **best-effort basis** with the help of **Gemini models**, and comes with **no guarantees or warranties**. Pull requests and contributions may be accepted on a best-effort basis; maintenance, PR reviews, testing, and issue triage are automated with the help of Gemini models. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for details.
 
 ---
 
@@ -38,7 +42,7 @@ dependencies:
   video_player_linux: ^0.1.0
 ```
 
-> **Zero initialization boilerplate:** `video_player_linux` declares `dartPluginClass: VideoPlayerLinux` and `implements: video_player`. Flutter's generated plugin registrant automatically registers it on Linux before `main()` runs—no manual `registerWith()` call is required. (Once endorsed directly by `package:video_player`, depending on `video_player` alone will pull it in automatically.)
+> **Zero initialization boilerplate:** `video_player_linux` declares `dartPluginClass: VideoPlayerLinux` and `implements: video_player`. Flutter's generated plugin registrant automatically registers it on Linux before `main()` runs—no manual `registerWith()` call is required. Because this is an independent community federated plugin, declare both `video_player` and `video_player_linux` in `pubspec.yaml`.
 
 ### 2. Play video with standard `VideoPlayerController`
 
@@ -325,7 +329,7 @@ Flutter's [`video_player`](https://pub.dev/packages/video_player) uses a **feder
 | **iOS & macOS** | [`video_player_avfoundation`](https://pub.dev/packages/video_player_avfoundation) | Apple AVFoundation | Official (`flutter/packages`) |
 | **Web** | [`video_player_web`](https://pub.dev/packages/video_player_web) | HTML5 `<video>` | Official (`flutter/packages`) |
 | **Windows** | [`video_player_win`](https://pub.dev/packages/video_player_win) | Windows Media Foundation | Community |
-| **Linux** | **`video_player_linux`** *(this package)* | **GStreamer** | Community / Federated |
+| **Linux** | **`video_player_linux`** *(this package)* | **GStreamer** | Community (Personal OSS) |
 
 By combining `video_player` with `video_player_linux` (and `video_player_win` if targeting Windows), a single `VideoPlayerController` codebase runs natively across Android, iOS, macOS, Web, Windows, and Linux—each backed by that OS's native media stack.
 
@@ -384,7 +388,7 @@ GStreamer `missing-plugin` bus messages are intercepted via `gstpbutils` and map
 - `suggestedPackages`: distro-tailored install hints (`apt`, `dnf`, `pacman`, `emerge`, `nix`, and Flatpak `org.freedesktop.Platform.ffmpeg-full`)
 
 ### 5. Code & Security Hardening
-- **Strict Flutter-team Dart analyzer lints**: `strict-casts`, `strict-inference`, `strict-raw-types`, and full `flutter/packages` lint coverage (`--fatal-infos --fatal-warnings`).
+- **Strict Dart analyzer lints**: `strict-casts`, `strict-inference`, `strict-raw-types`, and `flutter_lints` with strict custom rules (`--fatal-infos --fatal-warnings`).
 - **Defense-in-depth input validation (Dart + C++)**: Strict URI scheme allowlist (`http`, `https`, `file`, `rtsp`, `rtmp`), asset path canonicalization rejecting `..` traversal, null bytes, and escapes outside `data/flutter_assets`, HTTP header CRLF (`\r`/`\n`) injection rejection, and numeric range validation (`volume`, `speed > 0`, `positionMs >= 0`).
 - **Bounded frame allocations**: `FrameBuffer` validates `width * height * 4` with overflow-safe arithmetic and a strict upper memory cap before allocating RGBA buffers, protecting against malformed or adversarial media headers.
 - **C/C++ compiler hardening**: Built with `-Wall -Wextra -Werror -Wformat=2 -Wformat-security -fstack-protector-strong` and `-D_FORTIFY_SOURCE=2` on optimized builds.
@@ -396,12 +400,34 @@ For a deeper technical dive into the wire protocol, C++ module layout, and threa
 
 ---
 
+## Licenses & Third-Party Notices
+
+| Component | License | Details |
+| --- | --- | --- |
+| **`video_player_linux`** (`Copyright 2026 Carlos Mendonça`) | `BSD-3-Clause` | [`LICENSE`](LICENSE) |
+| **Dart / Flutter SDK & pub dependencies** (`video_player_platform_interface`, `flutter`, `meta`, `flutter_lints`, example deps) | `BSD-3-Clause` | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+| **System dynamic runtime libraries** (GStreamer, GTK 3, optional `libepoxy` — dynamically linked/loaded from host or sandbox runtime, not bundled) | `LGPL-2.1-or-later` / `GPL` / `MIT` | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+| **Bundled test clip** (`example/assets/sample.webm`, original synthetic VP8+Opus clip) | `BSD-3-Clause` | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+
+---
+
+## Disclaimer
+
+Disclaimer: This is a personal project. The views, code, and opinions expressed here are my own and do not represent those of my current or past employers.
+
+This project is an independent personal open-source project and is not affiliated with, endorsed by, or sponsored by Google LLC, the Flutter team, or the GStreamer / FreeDesktop project. "Flutter" and the Flutter logo are trademarks of Google LLC.
+
+---
+
 ## Documentation & Community
 
+- [GitHub Repository](https://github.com/CarlosMendonca/video_player_linux)
+- [Issue Tracker](https://github.com/CarlosMendonca/video_player_linux/issues)
 - [Architecture & Protocol Reference](doc/architecture.md)
 - [Linux Distribution & Packaging Guide](doc/packaging.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing Guide](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 - [License (BSD 3-Clause)](LICENSE)

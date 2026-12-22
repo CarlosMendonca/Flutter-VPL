@@ -16,18 +16,17 @@ The following versions of `video_player_linux` currently receive security update
 
 Instead, please report them privately using one of the following channels:
 
-1. **GitHub Private Vulnerability Reporting (Preferred)**: Open a private advisory via the repository's **Security -> Advisories -> Report a vulnerability** workflow on GitHub.
-2. **Direct Maintainer Contact**: If private vulnerability reporting is unavailable on a mirror or fork, contact the repository maintainers directly with `[SECURITY] video_player_linux` in the subject line.
+1. **GitHub Private Vulnerability Reporting (Preferred)**: Submit a private advisory directly through [GitHub Security Advisories for `CarlosMendonca/video_player_linux`](https://github.com/CarlosMendonca/video_player_linux/security/advisories/new) (**Security -> Advisories -> Report a vulnerability**).
+2. **Direct Maintainer Contact**: If private vulnerability reporting is unavailable on a mirror or fork, contact the repository owner (`CarlosMendonca` via [GitHub](https://github.com/CarlosMendonca/video_player_linux)) with `[SECURITY] video_player_linux` in the subject line.
 
 ### What to Include
 - A clear description of the vulnerability and its potential impact.
 - Minimal reproduction steps, proof-of-concept media/URI payload, or stack trace / sanitizer output (ASan/UBSan).
 - Affected `video_player_linux` version, Linux distribution, GStreamer version (`gst-launch-1.0 --version`), and display server (Wayland/X11).
 
-### Response Targets
-- **Acknowledgment**: Within 3 business days.
-- **Initial triage & severity assessment**: Within 7 business days.
-- **Coordinated disclosure**: We aim to release a patched version and publish a security advisory in coordination with the reporter before public disclosure.
+### Response Expectations
+- This is a personal open-source project maintained on a **best-effort basis** with no formal SLA or bug bounty program.
+- Reports are triaged as promptly as possible, and we aim to release a patched version and publish a GitHub Security Advisory in coordination with the reporter before public disclosure.
 
 ---
 

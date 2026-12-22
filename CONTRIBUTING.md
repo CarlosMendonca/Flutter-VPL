@@ -6,8 +6,23 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
 ---
 
+## Experimental Status, Automated Maintenance & Licensing
+
+This is a personal, experimental open-source project built and maintained on a **best-effort basis** with the help of **Gemini models**, and **comes with no guarantees or warranties**.
+
+Pull requests and contributions may be accepted on a **best-effort basis**. Maintenance, pull request reviews, testing, and issue triage are **automated with the help of Gemini models**.
+
+- **No corporate CLA required:** This is a personal open-source repository (`https://github.com/CarlosMendonca/video_player_linux`) and does not require a corporate Contributor License Agreement.
+- **BSD-3-Clause contributions:** By submitting a pull request to this personal open-source project, you agree that your contributions are licensed under the project's [BSD 3-Clause License](LICENSE) (`SPDX-License-Identifier: BSD-3-Clause`).
+
+---
+
 ## Prerequisites
 
+- **Toolchain managers (optional, recommended)**:
+  - **`mise`**: Uses [`mise.toml`](mise.toml) — run Dart/Flutter commands via `mise exec -- <command>`.
+  - **NixOS (without `devenv`)**: Run `nix develop` (uses [`flake.nix`](flake.nix)).
+  - **NixOS (with `devenv`)**: Run `devenv shell` (uses [`devenv.nix`](devenv.nix) and [`devenv.yaml`](devenv.yaml)).
 - **Flutter SDK**: `>= 3.38.0` (Dart `^3.10.0`)
 - **C++17 Toolchain**: `cmake`, `ninja`, `clang++` or `g++`, `pkg-config`
 - **GStreamer development headers**:
@@ -81,27 +96,32 @@ Breaking changes must use `!` (e.g., `feat(protocol)!: ...`) and include a `BREA
 
 ## Code Style & Licensing
 
-- **License headers**: Every new Dart and C/C++ source file must begin with the BSD 3-Clause header:
+- **License headers**: Every new Dart and C/C++ source file must begin with the SPDX BSD 3-Clause header:
   ```dart
-  // Copyright 2026 The Flutter Authors
-  // Use of this source code is governed by a BSD-style license that can be
-  // found in the LICENSE file.
+  // Copyright 2026 Carlos Mendonça
+  // SPDX-License-Identifier: BSD-3-Clause
   ```
-- **Dart**: Follows [`analysis_options.yaml`](analysis_options.yaml) (`strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and Flutter team lints). All public symbols must have DartDoc comments.
-- **C++17**: Follows Google/Flutter C++ style. All native targets must compile cleanly under `-Wall -Wextra -Werror -Wformat=2 -Wformat-security`.
+  For CMake, YAML, Nix, and shell files, use `#` comments:
+  ```yaml
+  # Copyright 2026 Carlos Mendonça
+  # SPDX-License-Identifier: BSD-3-Clause
+  ```
+- **Dart**: Follows [`analysis_options.yaml`](analysis_options.yaml) (`strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and `flutter_lints`). All public symbols must have DartDoc comments.
+- **C++17**: Follows clean, consistent C++17 style. All native targets must compile cleanly under `-Wall -Wextra -Werror -Wformat=2 -Wformat-security`.
 
 ---
 
 ## Local Verification Commands
 
-Run all relevant checks before opening a pull request:
+Run all relevant checks before opening a pull request. If you manage Flutter/Dart via `mise`, prefix Dart/Flutter commands with `mise exec --` (or run directly inside `nix develop` / `devenv shell`):
 
-### 1. Dart Formatting, Static Analysis & Unit Tests
+### 1. Dart Formatting, Static Analysis, Hygiene & Unit Tests
 
 ```bash
 flutter pub get
-dart format --output=none --set-exit-if-changed .
-dart analyze --fatal-infos --fatal-warnings
+dart format --output=none --set-exit-if-changed lib test tool
+dart analyze --fatal-infos --fatal-warnings lib test tool
+dart run tool/verify_hygiene.dart
 flutter test --coverage
 ```
 
@@ -160,11 +180,12 @@ cd ..
 ## Pull Request Checklist
 
 - [ ] Tests were written first (TDD) and cover normal paths, edge cases, and error handling.
-- [ ] `dart format --output=none --set-exit-if-changed .` passes in both root and `example/`.
-- [ ] `dart analyze --fatal-infos --fatal-warnings` passes with zero issues in both root and `example/`.
+- [ ] `dart format --output=none --set-exit-if-changed lib test tool` (root) and `dart format --output=none --set-exit-if-changed .` (`example/`) pass.
+- [ ] `dart analyze --fatal-infos --fatal-warnings lib test tool` (root) and `dart analyze --fatal-infos --fatal-warnings` (`example/`) pass with zero issues.
+- [ ] `dart run tool/verify_hygiene.dart` passes with zero license-header or repository hygiene errors.
 - [ ] `flutter test` passes in both root and `example/`.
 - [ ] Native C++ tests pass with `-DVIDEO_PLAYER_LINUX_ENABLE_SANITIZERS=ON` (ASan + UBSan) when modifying `linux/`.
 - [ ] `pana` and `dart pub publish --dry-run` report no new warnings or errors.
-- [ ] BSD 3-Clause copyright headers and DartDoc comments are present on all new public APIs.
-- [ ] Documentation (`README.md`, `doc/`, `CHANGELOG.md`) is updated if behavior, dependencies, or public APIs changed.
+- [ ] `Copyright 2026 Carlos Mendonça` / `SPDX-License-Identifier: BSD-3-Clause` headers and DartDoc comments are present on all new source files and public APIs.
+- [ ] Documentation (`README.md`, `doc/`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`) is updated if behavior, dependencies, or public APIs changed.
 - [ ] Commits follow Conventional Commits and are clean and atomic.
