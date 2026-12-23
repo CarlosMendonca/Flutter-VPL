@@ -19,7 +19,7 @@ concurrency:
 jobs:
   verify:
     name: Verify Release Tag, Dart & Native Tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
@@ -107,7 +107,7 @@ jobs:
   publish:
     name: Publish to pub.dev
     needs: verify
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: pub-dev

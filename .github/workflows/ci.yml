@@ -20,7 +20,7 @@ concurrency:
 jobs:
   dart-analyze-and-test:
     name: Dart Format, Analyze & Unit Tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -66,7 +66,7 @@ jobs:
 
   pub-score-and-publish-check:
     name: pub.dev Score (pana) & Publish Dry Run
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -96,7 +96,7 @@ jobs:
 
   native-unit-tests-sanitizers:
     name: C++ Native Unit Tests (ASan + UBSan)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -134,7 +134,7 @@ jobs:
 
   linux-integration-tests:
     name: Linux Example Build & Headless Integration Tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
