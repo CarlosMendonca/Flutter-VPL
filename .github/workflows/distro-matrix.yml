@@ -200,12 +200,12 @@ jobs:
             gtk3-devel \
             libepoxy-devel \
             xz-devel \
+            gstreamer1 \
             gstreamer1-devel \
             gstreamer1-plugins-base-devel \
             gstreamer1-plugins-base \
             gstreamer1-plugins-good \
             gstreamer1-plugins-bad-free \
-            gstreamer1-tools \
             xorg-x11-server-Xvfb \
             mesa-dri-drivers \
             mesa-libEGL \
@@ -321,8 +321,20 @@ jobs:
           for system in x86_64-linux aarch64-linux; do
             summary="$(DEVENV_SYSTEM="$system" nix eval --impure --raw --expr '
               let
+                targetSystem = builtins.getEnv "DEVENV_SYSTEM";
                 flake = builtins.getFlake (builtins.getEnv "DEVENV_NIXPKGS_URL");
-                pkgs = import flake { system = builtins.getEnv "DEVENV_SYSTEM"; };
+                # devenv-nixpkgs applies patches via IFD on the requested system;
+                # build the architecture-independent Linux patched source tree on
+                # builtins.currentSystem and evaluate cross-arch targets against it.
+                nativePkgs = import flake { system = builtins.currentSystem; };
+                pkgs =
+                  if targetSystem == builtins.currentSystem then
+                    nativePkgs
+                  else
+                    import nativePkgs.path {
+                      system = targetSystem;
+                      overlays = import (flake.outPath + "/overlays");
+                    };
                 cfg = import ./devenv.nix { inherit pkgs; lib = pkgs.lib; };
                 drvPaths = map (p: p.drvPath) cfg.packages;
                 envKeys = builtins.attrNames cfg.env;
@@ -335,6 +347,7 @@ jobs:
                 hasGtestPrefix = builtins.elem "${pkgs.lib.getDev pkgs.gtest}" cmakePrefixEntries;
                 scriptExecs = builtins.attrValues (builtins.mapAttrs (_: s: s.exec) cfg.scripts);
               in
+                assert pkgs.stdenv.hostPlatform.system == targetSystem;
                 assert hasLibunwind;
                 assert hasElfutils;
                 assert hasSharePkgConfig;
