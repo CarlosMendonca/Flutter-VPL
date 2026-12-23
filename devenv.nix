@@ -13,25 +13,61 @@ let
     gst-libav
   ];
 
+  # Recursively collect transitive propagatedBuildInputs and
+  # propagatedNativeBuildInputs as .dev outputs, mirroring pkgs.mkShell's
+  # pkg-config setup hook without relying on deprecated helpers.
+  collectPropagated =
+    drvs:
+    let
+      toNodes =
+        list:
+        map (
+          drv:
+          let
+            dev = lib.getDev drv;
+          in
+          {
+            key = dev.outPath;
+            inherit drv dev;
+          }
+        ) (lib.filter lib.isDerivation (lib.flatten list));
+    in
+    map (item: item.dev) (
+      builtins.genericClosure {
+        startSet = toNodes drvs;
+        operator =
+          { drv, dev, ... }:
+          toNodes [
+            (drv.propagatedBuildInputs or [ ])
+            (drv.propagatedNativeBuildInputs or [ ])
+            (dev.propagatedBuildInputs or [ ])
+            (dev.propagatedNativeBuildInputs or [ ])
+          ];
+      }
+    );
+
   # devenv's `packages` list does not run pkgs.mkShell's buildInputs pkg-config
-  # setup hook, so .dev outputs must be exposed in PKG_CONFIG_PATH explicitly.
-  pkgConfigPackages = map lib.getDev (
-    with pkgs;
-    [
-      gtk3
-      glib
-      pango
-      cairo
-      gdk-pixbuf
-      harfbuzz
-      at-spi2-core
-      libepoxy
-      libglvnd
-      gst_all_1.gstreamer
-      gst_all_1.gst-plugins-base
-      gtest
-    ]
-  );
+  # setup hook, so .dev outputs (and their transitive propagated deps) must be
+  # exposed in PKG_CONFIG_PATH explicitly. libunwind and elfutils (libdw) are
+  # included directly because gstreamer-1.0.pc lists them in Requires.private.
+  devDeps = with pkgs; [
+    gtk3
+    glib
+    pango
+    cairo
+    gdk-pixbuf
+    harfbuzz
+    at-spi2-core
+    libepoxy
+    libglvnd
+    libunwind
+    elfutils
+    gst_all_1.gstreamer
+    gst_all_1.gst-plugins-base
+    gtest
+  ];
+
+  pkgConfigPackages = collectPropagated devDeps;
 
   runtimeLibraries =
     with pkgs;
@@ -53,6 +89,8 @@ in
       pkg-config
       gtk3
       libepoxy
+      libunwind
+      elfutils
       gtest
       # xvfb-run pulls in Xvfb internally (avoiding the deprecated xorg.* set).
       xvfb-run
@@ -60,10 +98,13 @@ in
     ++ gstPackages;
 
   env = {
-    PKG_CONFIG_PATH = lib.makeSearchPath "lib/pkgconfig" pkgConfigPackages;
+    PKG_CONFIG_PATH = lib.concatStringsSep ":" [
+      (lib.makeSearchPath "lib/pkgconfig" pkgConfigPackages)
+      (lib.makeSearchPath "share/pkgconfig" pkgConfigPackages)
+    ];
     GST_PLUGIN_SYSTEM_PATH_1_0 = lib.makeSearchPath "lib/gstreamer-1.0" gstPackages;
     LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibraries;
-    CMAKE_PREFIX_PATH = "${lib.getDev pkgs.gtest}";
+    CMAKE_PREFIX_PATH = lib.concatMapStringsSep ":" (p: "${p}") pkgConfigPackages;
   };
 
   scripts = {

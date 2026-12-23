@@ -63,6 +63,12 @@
               [
                 gtk3
                 libepoxy
+                # gstreamer-1.0.pc lists libunwind and libdw (elfutils) in
+                # Requires.private; include them explicitly so pkg-config always
+                # resolves them even when nixpkgs does not propagate them from
+                # gstreamer.dev.
+                libunwind
+                elfutils
                 gtest
               ]
               ++ gstPackages;

@@ -327,12 +327,23 @@ jobs:
                 drvPaths = map (p: p.drvPath) cfg.packages;
                 envKeys = builtins.attrNames cfg.env;
                 envVals = builtins.attrValues cfg.env;
+                pkgConfigEntries = pkgs.lib.splitString ":" cfg.env.PKG_CONFIG_PATH;
+                cmakePrefixEntries = pkgs.lib.splitString ":" cfg.env.CMAKE_PREFIX_PATH;
+                hasLibunwind = builtins.elem "${pkgs.lib.getDev pkgs.libunwind}/lib/pkgconfig" pkgConfigEntries;
+                hasElfutils = builtins.elem "${pkgs.lib.getDev pkgs.elfutils}/lib/pkgconfig" pkgConfigEntries;
+                hasSharePkgConfig = builtins.any (pkgs.lib.hasSuffix "/share/pkgconfig") pkgConfigEntries;
+                hasGtestPrefix = builtins.elem "${pkgs.lib.getDev pkgs.gtest}" cmakePrefixEntries;
                 scriptExecs = builtins.attrValues (builtins.mapAttrs (_: s: s.exec) cfg.scripts);
               in
+                assert hasLibunwind;
+                assert hasElfutils;
+                assert hasSharePkgConfig;
+                assert hasGtestPrefix;
                 builtins.deepSeq drvPaths (
                   builtins.deepSeq envVals (
                     builtins.deepSeq scriptExecs (
                       "packages=" + toString (builtins.length drvPaths)
+                      + ", pkg_config_entries=" + toString (builtins.length pkgConfigEntries)
                       + ", env=" + builtins.concatStringsSep "," envKeys
                     )
                   )

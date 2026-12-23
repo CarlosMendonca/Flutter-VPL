@@ -199,7 +199,8 @@ For a downstream Flutter application using `video_player_linux`, a minimal `flak
         in {
           default = pkgs.mkShell {
             nativeBuildInputs = with pkgs; [ flutter cmake ninja clang pkg-config ];
-            buildInputs = with pkgs; [ gtk3 libepoxy ] ++ gstPackages;
+            # libunwind and elfutils (libdw) are listed in gstreamer-1.0.pc's Requires.private.
+            buildInputs = with pkgs; [ gtk3 libepoxy libunwind elfutils ] ++ gstPackages;
             shellHook = ''
               export GST_PLUGIN_SYSTEM_PATH_1_0="${pkgs.lib.makeSearchPath "lib/gstreamer-1.0" gstPackages}''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}"
             '';
@@ -218,9 +219,9 @@ devenv shell
 ```
 
 **Why `PKG_CONFIG_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0`, and `LD_LIBRARY_PATH` must be set explicitly in `devenv`:**
-Unlike `pkgs.mkShell`'s `buildInputs`, adding libraries to `devenv`'s `packages` list does **not** run Nix's `pkg-config` and GStreamer setup hooks to populate search paths automatically. Without explicit `env.*` configuration, CMake `pkg_check_modules` fails to find `gstreamer-1.0` / `gstreamer-gl-1.0` / `epoxy`, and runtime GStreamer playback fails with `missing_codec`.
+Unlike `pkgs.mkShell`'s `buildInputs`, adding libraries to `devenv`'s `packages` list does **not** run Nix's `pkg-config` and GStreamer setup hooks to populate search paths automatically. Without explicit `env.*` configuration, CMake `pkg_check_modules` fails to find `gstreamer-1.0` / `gstreamer-gl-1.0` / `epoxy` (or warns about missing transitive `Requires.private` modules such as `libunwind` and `libdw` from `elfutils`), and runtime GStreamer playback fails with `missing_codec`.
 
-In `devenv.nix`, set all three variables explicitly:
+In `devenv.nix`, collect transitive `propagatedBuildInputs` `.dev` outputs (including `libunwind` and `elfutils`), expose both `lib/pkgconfig` and `share/pkgconfig` in `PKG_CONFIG_PATH`, and set `GST_PLUGIN_SYSTEM_PATH_1_0`, `LD_LIBRARY_PATH`, and `CMAKE_PREFIX_PATH` explicitly:
 
 ```nix
 { pkgs, lib, ... }:
@@ -236,31 +237,67 @@ let
     gst-libav
   ];
 
-  pkgConfigPackages = map lib.getDev (
-    with pkgs;
-    [
-      gtk3
-      glib
-      pango
-      cairo
-      gdk-pixbuf
-      harfbuzz
-      at-spi2-core
-      libepoxy
-      libglvnd
-      gst_all_1.gstreamer
-      gst_all_1.gst-plugins-base
-    ]
-  );
+  collectPropagated =
+    drvs:
+    let
+      toNodes =
+        list:
+        map (
+          drv:
+          let
+            dev = lib.getDev drv;
+          in
+          {
+            key = dev.outPath;
+            inherit drv dev;
+          }
+        ) (lib.filter lib.isDerivation (lib.flatten list));
+    in
+    map (item: item.dev) (
+      builtins.genericClosure {
+        startSet = toNodes drvs;
+        operator =
+          { drv, dev, ... }:
+          toNodes [
+            (drv.propagatedBuildInputs or [ ])
+            (drv.propagatedNativeBuildInputs or [ ])
+            (dev.propagatedBuildInputs or [ ])
+            (dev.propagatedNativeBuildInputs or [ ])
+          ];
+      }
+    );
+
+  devDeps = with pkgs; [
+    gtk3
+    glib
+    pango
+    cairo
+    gdk-pixbuf
+    harfbuzz
+    at-spi2-core
+    libepoxy
+    libglvnd
+    # Listed in gstreamer-1.0.pc's Requires.private.
+    libunwind
+    elfutils
+    gst_all_1.gstreamer
+    gst_all_1.gst-plugins-base
+  ];
+
+  pkgConfigPackages = collectPropagated devDeps;
 in {
   packages = with pkgs; [
-    flutter cmake ninja clang pkg-config gtk3 libepoxy
+    flutter cmake ninja clang pkg-config gtk3 libepoxy libunwind elfutils
   ] ++ gstPackages;
 
   env = {
-    PKG_CONFIG_PATH = lib.makeSearchPath "lib/pkgconfig" pkgConfigPackages;
+    PKG_CONFIG_PATH = lib.concatStringsSep ":" [
+      (lib.makeSearchPath "lib/pkgconfig" pkgConfigPackages)
+      (lib.makeSearchPath "share/pkgconfig" pkgConfigPackages)
+    ];
     GST_PLUGIN_SYSTEM_PATH_1_0 = lib.makeSearchPath "lib/gstreamer-1.0" gstPackages;
     LD_LIBRARY_PATH = lib.makeLibraryPath ([ pkgs.gtk3 pkgs.glib pkgs.libepoxy ] ++ gstPackages);
+    CMAKE_PREFIX_PATH = lib.concatMapStringsSep ":" (p: "${p}") pkgConfigPackages;
   };
 }
 ```
