@@ -50,8 +50,9 @@ void AddDistroHintsForPlugin(const std::string& lowered_blob,
     AppendUnique(
         hints,
         "emerge: media-plugins/gst-plugins-vaapi media-libs/gst-plugins-bad");
-    AppendUnique(hints,
-                 "nix: gst_all_1.gst-vaapi gst_all_1.gst-plugins-bad");
+    // Nixpkgs removed gst_all_1.gst-vaapi in GStreamer 1.28; VA-API decoding
+    // is provided by the gst-va plugin inside gst_all_1.gst-plugins-bad.
+    AppendUnique(hints, "nix: gst_all_1.gst-plugins-bad");
     return;
   }
 

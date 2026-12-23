@@ -242,7 +242,7 @@ nix develop
 devenv shell
 ```
 
-See [`flake.nix`](flake.nix), [`devenv.nix`](devenv.nix), and [NixOS packaging & `buildFlutterApplication` details](doc/packaging.md#6-nixos-first-class).
+See [`flake.nix`](flake.nix), [`devenv.nix`](devenv.nix), and [NixOS packaging & `buildFlutterApplication` details](doc/packaging.md#6-nixos-first-class). On GStreamer 1.28+, VA-API hardware decoding is provided by the `gst-va` plugin inside `gst_all_1.gst-plugins-bad` (`gst_all_1.gst-vaapi` was removed in GStreamer 1.28).
 
 ---
 

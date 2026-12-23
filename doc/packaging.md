@@ -149,6 +149,8 @@ optdepends=(
 
 NixOS does not populate global `/usr/lib/gstreamer-1.0` or `/usr/lib/pkgconfig` directories. `video_player_linux` supports NixOS as a first-class target for both pure-flake (`nix develop`) and `devenv` (`devenv shell`) workflows as well as production app packaging with `pkgs.flutter.buildFlutterApplication`.
 
+> **GStreamer 1.28+ VA-API note:** `gst_all_1.gst-vaapi` was removed in GStreamer 1.28 / `nixpkgs`. Hardware VA-API decoding is now provided by the modern `gst-va` plugin included inside `gst_all_1.gst-plugins-bad`.
+
 ### Development Shell without `devenv` (`flake.nix`)
 
 This repository ships a zero-extra-input [`flake.nix`](../flake.nix) supporting both `x86_64-linux` and `aarch64-linux` via `pkgs.mkShell`:
@@ -174,10 +176,11 @@ For a downstream Flutter application using `video_player_linux`, a minimal `flak
             gstreamer
             gst-plugins-base
             gst-plugins-good
+            # GStreamer 1.28+ provides VA-API via gst-va inside gst-plugins-bad
+            # (gst-vaapi was removed in GStreamer 1.28).
             gst-plugins-bad
             gst-plugins-ugly
             gst-libav
-            gst-vaapi
           ];
         in {
           default = pkgs.mkShell {
@@ -212,25 +215,29 @@ let
     gstreamer
     gst-plugins-base
     gst-plugins-good
+    # GStreamer 1.28+ provides VA-API via gst-va inside gst-plugins-bad
+    # (gst-vaapi was removed in GStreamer 1.28).
     gst-plugins-bad
     gst-plugins-ugly
     gst-libav
-    gst-vaapi
   ];
 
-  pkgConfigPackages = with pkgs; [
-    gtk3.dev
-    glib.dev
-    pango.dev
-    cairo.dev
-    gdk-pixbuf.dev
-    harfbuzz.dev
-    at-spi2-core.dev
-    libepoxy.dev
-    libglvnd.dev
-    gst_all_1.gstreamer.dev
-    gst_all_1.gst-plugins-base.dev
-  ];
+  pkgConfigPackages = map lib.getDev (
+    with pkgs;
+    [
+      gtk3
+      glib
+      pango
+      cairo
+      gdk-pixbuf
+      harfbuzz
+      at-spi2-core
+      libepoxy
+      libglvnd
+      gst_all_1.gstreamer
+      gst_all_1.gst-plugins-base
+    ]
+  );
 in {
   packages = with pkgs; [
     flutter cmake ninja clang pkg-config gtk3 libepoxy
@@ -269,10 +276,11 @@ pkgs.flutter.buildFlutterApplication {
     gstreamer
     gst-plugins-base
     gst-plugins-good
+    # GStreamer 1.28+ provides VA-API via gst-va inside gst-plugins-bad
+    # (gst-vaapi was removed in GStreamer 1.28).
     gst-plugins-bad
     gst-plugins-ugly
     gst-libav
-    gst-vaapi
   ]);
 }
 ```

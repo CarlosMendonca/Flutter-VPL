@@ -34,10 +34,11 @@
             gstreamer
             gst-plugins-base
             gst-plugins-good
+            # gst-vaapi was removed in GStreamer 1.28; gst-plugins-bad provides
+            # the modern gst-va VA-API hardware decoder.
             gst-plugins-bad
             gst-plugins-ugly
             gst-libav
-            gst-vaapi
           ];
 
           gstPluginPath = pkgs.lib.makeSearchPath "lib/gstreamer-1.0" gstPackages;
@@ -52,8 +53,9 @@
               ninja
               clang
               pkg-config
+              # xvfb-run pulls in Xvfb internally (avoiding the deprecated
+              # xorg.* package set).
               xvfb-run
-              xorg.xorgserver
             ];
 
             buildInputs =

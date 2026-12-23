@@ -116,9 +116,10 @@ TEST(MissingPluginParserTest, ParsesVaapiHintsWithGentooAndNix) {
   EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
                                 "emerge: media-plugins/gst-plugins-vaapi "
                                 "media-libs/gst-plugins-bad"));
-  EXPECT_TRUE(ContainsSubstring(
-      err.suggested_packages,
-      "nix: gst_all_1.gst-vaapi gst_all_1.gst-plugins-bad"));
+  EXPECT_TRUE(ContainsSubstring(err.suggested_packages,
+                                "nix: gst_all_1.gst-plugins-bad"));
+  EXPECT_FALSE(
+      ContainsSubstring(err.suggested_packages, "gst_all_1.gst-vaapi"));
 }
 
 TEST(MissingPluginParserTest, ParsesGenericFallbackHintsWithGentooAndNix) {

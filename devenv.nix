@@ -6,28 +6,32 @@ let
     gstreamer
     gst-plugins-base
     gst-plugins-good
+    # gst-vaapi was removed in GStreamer 1.28; gst-plugins-bad provides the
+    # modern gst-va VA-API hardware decoder.
     gst-plugins-bad
     gst-plugins-ugly
     gst-libav
-    gst-vaapi
   ];
 
   # devenv's `packages` list does not run pkgs.mkShell's buildInputs pkg-config
   # setup hook, so .dev outputs must be exposed in PKG_CONFIG_PATH explicitly.
-  pkgConfigPackages = with pkgs; [
-    gtk3.dev
-    glib.dev
-    pango.dev
-    cairo.dev
-    gdk-pixbuf.dev
-    harfbuzz.dev
-    at-spi2-core.dev
-    libepoxy.dev
-    libglvnd.dev
-    gst_all_1.gstreamer.dev
-    gst_all_1.gst-plugins-base.dev
-    gtest.dev
-  ];
+  pkgConfigPackages = map lib.getDev (
+    with pkgs;
+    [
+      gtk3
+      glib
+      pango
+      cairo
+      gdk-pixbuf
+      harfbuzz
+      at-spi2-core
+      libepoxy
+      libglvnd
+      gst_all_1.gstreamer
+      gst_all_1.gst-plugins-base
+      gtest
+    ]
+  );
 
   runtimeLibraries =
     with pkgs;
@@ -50,8 +54,8 @@ in
       gtk3
       libepoxy
       gtest
+      # xvfb-run pulls in Xvfb internally (avoiding the deprecated xorg.* set).
       xvfb-run
-      xorg.xorgserver
     ]
     ++ gstPackages;
 
@@ -59,7 +63,7 @@ in
     PKG_CONFIG_PATH = lib.makeSearchPath "lib/pkgconfig" pkgConfigPackages;
     GST_PLUGIN_SYSTEM_PATH_1_0 = lib.makeSearchPath "lib/gstreamer-1.0" gstPackages;
     LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibraries;
-    CMAKE_PREFIX_PATH = "${pkgs.gtest.dev}";
+    CMAKE_PREFIX_PATH = "${lib.getDev pkgs.gtest}";
   };
 
   scripts = {
