@@ -1,3 +1,9 @@
+## 0.1.1
+
+* Preserved confirmed `hardwareAccelerated` diagnostics across the CPU-to-OpenGL pipeline upgrade rebuild on hardware GPUs, avoiding a transient `Software` flicker while hardware decoders re-plug.
+* Replaced removed `gst_all_1.gst-vaapi` with `gst_all_1.gst-plugins-bad` (`gst-va`) in NixOS VA-API missing-codec diagnostics and packaging documentation for GStreamer 1.28+, and added `libunwind`/`elfutils` transitive `pkg-config` propagation in NixOS dev shell examples.
+* Documented the latest-only Linux distribution support policy and multi-distro CI verification matrix (`ubuntu-latest`, Debian stable, Fedora latest, Arch latest, Nix).
+
 ## 0.1.0
 
 * Initial release of `video_player_linux`, a lightweight, zero-config federated Linux implementation of `package:video_player` backed by the system GStreamer multimedia framework (`playbin3` with `playbin` fallback).

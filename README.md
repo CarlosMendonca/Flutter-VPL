@@ -40,7 +40,7 @@ dependencies:
   flutter:
     sdk: flutter
   video_player: ^2.9.0
-  video_player_linux: ^0.1.0
+  video_player_linux: ^0.1.1
 ```
 
 > **Zero initialization boilerplate:** `video_player_linux` declares `dartPluginClass: VideoPlayerLinux` and `implements: video_player`. Flutter's generated plugin registrant automatically registers it on Linux before `main()` runs—no manual `registerWith()` call is required. Because this is an independent community federated plugin, declare both `video_player` and `video_player_linux` in `pubspec.yaml`.

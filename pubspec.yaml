@@ -4,7 +4,7 @@ description: >-
   supporting hardware-accelerated OpenGL textures and software fallback.
 repository: https://github.com/CarlosMendonca/Flutter-VPL
 issue_tracker: https://github.com/CarlosMendonca/Flutter-VPL/issues
-version: 0.1.0
+version: 0.1.1
 
 environment:
   sdk: ^3.10.0
