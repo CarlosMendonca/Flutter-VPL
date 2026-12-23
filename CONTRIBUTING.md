@@ -19,6 +19,8 @@ Pull requests and contributions may be accepted on a **best-effort basis**. Main
 
 ## Prerequisites
 
+> **Latest-only Linux target policy:** CI and maintenance target the latest stable and rolling Linux distributions (`ubuntu-latest`, `debian:stable-slim`, `fedora:latest`, `archlinux:latest`, and rolling Nix `flake.nix` / `devenv.nix`) via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`.github/workflows/distro-matrix.yml`](.github/workflows/distro-matrix.yml). Older/legacy LTS compatibility is not guaranteed or CI-tested; see the [Support Policy & CI Matrix](README.md#support-policy--ci-matrix).
+
 - **Toolchain managers (optional, recommended)**:
   - **`mise`**: Uses [`mise.toml`](mise.toml) — run Dart/Flutter commands via `mise exec -- <command>`.
   - **NixOS (without `devenv`)**: Run `nix develop` (uses [`flake.nix`](flake.nix)).

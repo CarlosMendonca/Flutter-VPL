@@ -1,6 +1,7 @@
 # video_player_linux
 
 [![CI](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/ci.yml/badge.svg)](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/ci.yml)
+[![Distro Matrix](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/distro-matrix.yml/badge.svg)](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/distro-matrix.yml)
 [![CodeQL](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/codeql.yml/badge.svg)](https://github.com/CarlosMendonca/Flutter-VPL/actions/workflows/codeql.yml)
 [![pub package](https://img.shields.io/pub/v/video_player_linux.svg)](https://pub.dev/packages/video_player_linux)
 [![pub points](https://img.shields.io/pub/points/video_player_linux)](https://pub.dev/packages/video_player_linux/score)
@@ -132,6 +133,20 @@ Future<void> initializeWithDiagnostics(VideoPlayerController controller) async {
   }
 }
 ```
+
+---
+
+## Support Policy & CI Matrix
+
+`video_player_linux` follows a **latest-only Linux support policy**: it targets the **latest stable and rolling Linux distributions** (`ubuntu-latest`, `debian:stable`, `fedora:latest`, `archlinux:latest`, and rolling Nix `flake.nix` / `devenv.nix`). Backward compatibility with older or legacy LTS distributions is **not guaranteed or CI-tested** and is left as an exercise to the user or packager.
+
+| Tier | Targets | Verification Scope | Cadence / Workflow |
+| --- | --- | --- | --- |
+| **CI-verified (Primary)** | `ubuntu-latest` | Dart format/analyze/tests, `pana` & `pub publish --dry-run`, C++17 native unit tests (ASan + UBSan + LSan), Flutter Linux build & headless `xvfb-run` integration tests (`auto` & `software` renderers), CodeQL (`cpp` & `actions`) | Every push & PR ([`ci.yml`](.github/workflows/ci.yml), [`codeql.yml`](.github/workflows/codeql.yml)) |
+| **CI-verified (Distro Matrix)** | `debian:stable-slim`, `archlinux:latest` | Documented dependency installation, `pkg-config` & `gst-inspect-1.0` verification, C++17 native unit tests (ASan + UBSan) | Weekly & on `linux/` / Nix PRs ([`distro-matrix.yml`](.github/workflows/distro-matrix.yml)) |
+| **CI-verified (Distro Matrix + E2E)** | `fedora:latest` | Documented dependency installation, `pkg-config` & `gst-inspect-1.0` verification, C++17 native unit tests (ASan + UBSan), full Flutter Linux build & headless `xvfb-run` integration tests (`auto` & `software` renderers) | Weekly & on `linux/` / Nix PRs ([`distro-matrix.yml`](.github/workflows/distro-matrix.yml)) |
+| **CI-verified (Nix Eval)** | Nix (`flake.nix` + `devenv.nix`) | Derivation & environment evaluation for both `x86_64-linux` and `aarch64-linux` | Weekly & on `linux/` / Nix PRs ([`distro-matrix.yml`](.github/workflows/distro-matrix.yml)) |
+| **Community-tested / Best-effort** | Gentoo Linux, ARM64 (`aarch64-linux`) runtime, Flatpak / Snap runtimes, older / legacy LTS distros | Packaging guidance & best-effort community reports (older LTS compatibility is left to the user or packager) | Community / best-effort ([`doc/packaging.md`](doc/packaging.md)) |
 
 ---
 
