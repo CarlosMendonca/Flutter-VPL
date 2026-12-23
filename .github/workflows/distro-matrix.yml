@@ -211,6 +211,7 @@ jobs:
             mesa-libEGL \
             curl \
             git \
+            jq \
             tar \
             unzip \
             xz \
@@ -260,6 +261,7 @@ jobs:
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$FLUTTER_ROOT"
           flutter config --enable-linux-desktop
 
       - name: Build example Linux bundle (Debug)
