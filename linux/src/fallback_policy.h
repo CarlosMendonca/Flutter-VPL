@@ -147,6 +147,35 @@ class FallbackPolicy {
   std::optional<std::string> audio_fallback_reason_;
 };
 
+// Tracks whether video decoding is hardware-accelerated without flickering to
+// false during an in-flight pipeline rebuild (such as the lazy CPU -> GL sink
+// upgrade).
+class HardwareAccelerationState {
+ public:
+  HardwareAccelerationState() = default;
+
+  // Called when a GStreamer pipeline build starts. Always resets the
+  // per-pipeline hardware decoder observation, while preserving the last
+  // confirmed diagnostics state across non-forced rebuilds until the rebuilt
+  // pipeline finishes prerolling.
+  void OnPipelineBuildStarted(bool is_rebuild, bool software_decode_forced);
+
+  // Called when a hardware video decoder element is plugged into the active
+  // pipeline.
+  void OnHardwareDecoderPlugged();
+
+  // Called when the active pipeline finishes prerolling (ASYNC_DONE). Commits
+  // the current pipeline's observed hardware decoder state so a rebuilt
+  // pipeline that fell back to software decoding truthfully reports false.
+  void OnPipelinePrerolled();
+
+  bool is_hardware_accelerated() const { return confirmed_hw_; }
+
+ private:
+  bool pipeline_hw_ = false;
+  bool confirmed_hw_ = false;
+};
+
 }  // namespace video_player_linux
 
 #endif  // VIDEO_PLAYER_LINUX_FALLBACK_POLICY_H_

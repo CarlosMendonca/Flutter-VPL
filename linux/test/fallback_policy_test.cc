@@ -279,5 +279,78 @@ TEST(FallbackPolicyTest, SafeAudioSinkCandidatesPreferStandardPureCSinks) {
   EXPECT_FALSE(contains("autoaudiosink"));
 }
 
+TEST(HardwareAccelerationStateTest, TracksInitialStartupLifecycle) {
+  HardwareAccelerationState state;
+  EXPECT_FALSE(state.is_hardware_accelerated());
+
+  state.OnPipelineBuildStarted(/*is_rebuild=*/false,
+                               /*software_decode_forced=*/false);
+  EXPECT_FALSE(state.is_hardware_accelerated());
+
+  state.OnHardwareDecoderPlugged();
+  EXPECT_TRUE(state.is_hardware_accelerated());
+
+  state.OnPipelinePrerolled();
+  EXPECT_TRUE(state.is_hardware_accelerated());
+}
+
+TEST(HardwareAccelerationStateTest, PreservesTrueAcrossGlUpgradeRebuild) {
+  HardwareAccelerationState state;
+  state.OnPipelineBuildStarted(/*is_rebuild=*/false,
+                               /*software_decode_forced=*/false);
+  state.OnHardwareDecoderPlugged();
+  state.OnPipelinePrerolled();
+  ASSERT_TRUE(state.is_hardware_accelerated());
+
+  // During a CPU -> GL sink upgrade rebuild, diagnostics must not flicker to
+  // false before the rebuilt pipeline plugs its hardware decoder.
+  state.OnPipelineBuildStarted(/*is_rebuild=*/true,
+                               /*software_decode_forced=*/false);
+  EXPECT_TRUE(state.is_hardware_accelerated());
+
+  state.OnHardwareDecoderPlugged();
+  EXPECT_TRUE(state.is_hardware_accelerated());
+
+  state.OnPipelinePrerolled();
+  EXPECT_TRUE(state.is_hardware_accelerated());
+}
+
+TEST(HardwareAccelerationStateTest,
+     ClearsToFalseOnRebuildPrerollWithoutHardwareDecoder) {
+  HardwareAccelerationState state;
+  state.OnPipelineBuildStarted(/*is_rebuild=*/false,
+                               /*software_decode_forced=*/false);
+  state.OnHardwareDecoderPlugged();
+  state.OnPipelinePrerolled();
+  ASSERT_TRUE(state.is_hardware_accelerated());
+
+  // Rebuilding preserves the last confirmed state while prerolling...
+  state.OnPipelineBuildStarted(/*is_rebuild=*/true,
+                               /*software_decode_forced=*/false);
+  EXPECT_TRUE(state.is_hardware_accelerated());
+
+  // ...but if the rebuilt pipeline finishes prerolling without plugging any
+  // hardware decoder, it truthfully switches back to false.
+  state.OnPipelinePrerolled();
+  EXPECT_FALSE(state.is_hardware_accelerated());
+}
+
+TEST(HardwareAccelerationStateTest,
+     ResetsImmediatelyWhenSoftwareDecodeIsForced) {
+  HardwareAccelerationState state;
+  state.OnPipelineBuildStarted(/*is_rebuild=*/false,
+                               /*software_decode_forced=*/false);
+  state.OnHardwareDecoderPlugged();
+  state.OnPipelinePrerolled();
+  ASSERT_TRUE(state.is_hardware_accelerated());
+
+  state.OnPipelineBuildStarted(/*is_rebuild=*/true,
+                               /*software_decode_forced=*/true);
+  EXPECT_FALSE(state.is_hardware_accelerated());
+
+  state.OnPipelinePrerolled();
+  EXPECT_FALSE(state.is_hardware_accelerated());
+}
+
 }  // namespace
 }  // namespace video_player_linux

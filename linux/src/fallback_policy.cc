@@ -270,4 +270,22 @@ bool FallbackPolicy::OnAudioSinkFailure(const std::string& reason) {
   return true;
 }
 
+void HardwareAccelerationState::OnPipelineBuildStarted(
+    bool is_rebuild,
+    bool software_decode_forced) {
+  pipeline_hw_ = false;
+  if (!is_rebuild || software_decode_forced) {
+    confirmed_hw_ = false;
+  }
+}
+
+void HardwareAccelerationState::OnHardwareDecoderPlugged() {
+  pipeline_hw_ = true;
+  confirmed_hw_ = true;
+}
+
+void HardwareAccelerationState::OnPipelinePrerolled() {
+  confirmed_hw_ = pipeline_hw_;
+}
+
 }  // namespace video_player_linux

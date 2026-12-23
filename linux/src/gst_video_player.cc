@@ -527,7 +527,8 @@ bool GstVideoPlayer::BuildAndStartPipeline(std::string* out_error_code,
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     initial_volume = volume_;
-    hardware_accelerated_ = false;
+    hardware_accel_state_.OnPipelineBuildStarted(
+        initialized_, fallback_policy_.software_decode_forced());
     missing_plugins_.clear();
   }
   g_object_set(pipeline_, "volume", initial_volume, nullptr);
@@ -1222,7 +1223,7 @@ DiagnosticsSnapshot GstVideoPlayer::GetDiagnostics() const {
   snap.video_codec = video_codec_;
   snap.audio_codec = audio_codec_;
   snap.is_live = is_live_;
-  snap.hardware_accelerated = hardware_accelerated_;
+  snap.hardware_accelerated = hardware_accel_state_.is_hardware_accelerated();
   return snap;
 }
 
@@ -1528,6 +1529,7 @@ void GstVideoPlayer::HandleAsyncDone() {
     if (!has_finite_duration && live_from_query) {
       is_live_ = true;
     }
+    hardware_accel_state_.OnPipelinePrerolled();
     if (!initialized_) {
       initialized_ = true;
       emit_init = true;
@@ -1541,7 +1543,8 @@ void GstVideoPlayer::HandleAsyncDone() {
       init_event.is_live = is_live_;
       init_event.video_codec = video_codec_;
       init_event.audio_codec = audio_codec_;
-      init_event.hardware_accelerated = hardware_accelerated_;
+      init_event.hardware_accelerated =
+          hardware_accel_state_.is_hardware_accelerated();
     }
     if (pending_speed_.has_value()) {
       pending_speed_to_apply = pending_speed_;
@@ -1820,7 +1823,7 @@ void GstVideoPlayer::HandleErrorMessage(GstMessage* message) {
   std::vector<MissingPluginInfo> missing_copy;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    hw_active = hardware_accelerated_;
+    hw_active = hardware_accel_state_.is_hardware_accelerated();
     not_initialized = !initialized_;
     missing_copy = missing_plugins_;
   }
@@ -1984,7 +1987,7 @@ void GstVideoPlayer::OnDeepElementAdded(GstElement* element) {
         klass_str.find("Video") != std::string::npos &&
         IsHardwareDecoderFactory(name_str, klass_str)) {
       std::lock_guard<std::mutex> lock(state_mutex_);
-      hardware_accelerated_ = true;
+      hardware_accel_state_.OnHardwareDecoderPlugged();
     }
   }
 

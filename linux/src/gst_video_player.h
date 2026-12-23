@@ -248,7 +248,7 @@ class GstVideoPlayer {
   bool last_emitted_playing_ = false;
   bool is_buffering_ = false;
   bool is_live_ = false;
-  bool hardware_accelerated_ = false;
+  HardwareAccelerationState hardware_accel_state_;
   double volume_ = 1.0;
   double playback_speed_ = 1.0;
   std::optional<double> pending_speed_;
